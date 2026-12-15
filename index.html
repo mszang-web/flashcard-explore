@@ -87,21 +87,14 @@
 
       <!-- Right Controls: Row 1 (Account Button) + Row 2 (Toggles & Actions) -->
       <div class="flex flex-col items-end gap-2 shrink-0">
-        <!-- Row 1: Prominent Create Account or Login Button + Direct Sign Out Button -->
-        <div class="flex items-center justify-end gap-2">
+        <!-- Row 1: Prominent Create Account or Login Button -->
+        <div class="flex items-center justify-end">
           <button id="openCloudAccountBtn" type="button" class="inline-flex items-center gap-2 px-4 sm:px-5 py-2.5 rounded-2xl bg-[#029AD7] hover:bg-[#0284BA] text-white font-extrabold text-xs sm:text-sm shadow-sm transition-all active:scale-95" title="Teacher Sign In & Cloud Sync">
             <span id="cloudStatusDot" class="w-2.5 h-2.5 rounded-full bg-white"></span>
             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
             </svg>
             <span id="cloudAccountBtnLabel">Create Account or Login</span>
-          </button>
-
-          <button id="headerSignOutBtn" type="button" class="hidden inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl bg-slate-100 hover:bg-rose-50 text-slate-700 hover:text-[#EB5E25] border border-slate-200 hover:border-rose-200 font-extrabold text-xs sm:text-sm shadow-2xs transition-all active:scale-95" title="Sign out of Teacher Account">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
-            </svg>
-            <span>Sign Out</span>
           </button>
         </div>
 
@@ -204,15 +197,6 @@
             <span class="font-bold text-xs sm:text-sm truncate">All Decks &amp; Folders</span>
           </div>
           <span id="allDecksCountBadge" class="text-xs font-bold px-2 py-0.5 rounded-full bg-white/25 text-white">0</span>
-        </button>
-
-        <!-- Decks Shared With Me Option -->
-        <button id="selectSharedWithMeBtn" type="button" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl border text-left transition-all bg-stone-50 hover:bg-slate-100 text-slate-700 border-slate-200/80">
-          <div class="flex items-center gap-2.5 min-w-0">
-            <span class="w-6 h-6 rounded-lg bg-sky-100 text-[#029AD7] flex items-center justify-center text-xs">👥</span>
-            <span class="font-bold text-xs sm:text-sm truncate">Decks Shared With Me</span>
-          </div>
-          <span id="sharedWithMeCountBadge" class="text-xs font-bold px-2 py-0.5 rounded-full bg-white text-slate-600 border border-slate-200">0</span>
         </button>
 
         <!-- Dynamic Deck List -->
@@ -527,14 +511,8 @@
         <!-- ACTIVITY 3: SPELLING TEST -->
         <div id="activitySpellingPanel" class="hidden max-w-2xl mx-auto space-y-5">
           <div id="spellingTestCard" class="bg-white rounded-3xl border border-slate-200/90 p-6 sm:p-8 shadow-2xs space-y-5">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <div class="flex items-center gap-2 flex-wrap">
-                <span class="px-3 py-1 rounded-full text-xs font-extrabold bg-[#93A458]/20 text-[#5b6830]">✍️ Spelling Test</span>
-                <div class="bg-stone-100 p-1 rounded-xl flex items-center text-xs font-bold">
-                  <button id="spellingModeDefinitionBtn" type="button" class="px-3 py-1.5 rounded-lg bg-white text-slate-900 shadow-2xs">Definition Only</button>
-                  <button id="spellingModeSoundBtn" type="button" class="px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900">Sound Only</button>
-                </div>
-              </div>
+            <div class="flex items-center justify-between">
+              <span class="px-3 py-1 rounded-full text-xs font-extrabold bg-[#93A458]/20 text-[#5b6830]">✍️ Spelling Test</span>
               <span id="spellingProgressBadge" class="text-xs font-extrabold text-slate-600">Word 1 of 1</span>
             </div>
 
@@ -1019,7 +997,6 @@
           </div>
           <div class="flex items-center justify-between gap-2">
             <button id="forceCloudPushBtn" type="button" class="px-4 py-2 rounded-xl bg-[#029AD7] hover:bg-[#0284BA] text-white font-bold text-xs shadow-2xs">Sync Now</button>
-            <button id="recoverCloudDataBtn" type="button" class="px-3.5 py-2 rounded-xl bg-[#F1992C] hover:bg-[#df8a20] text-white font-bold text-xs shadow-2xs" title="Scan all cloud app IDs for decks saved to your account">Recover Decks</button>
             <button id="cloudSignOutBtn" type="button" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs">Sign Out</button>
           </div>
         </div>
@@ -1098,7 +1075,6 @@
         matchingTotalPairs: 0,
         matchingLocked: false,
         matchingResetTimer: null,
-        spellingMode: 'definition',
         spellingQueue: [],
         spellingIndex: 0,
         spellingAttempts: 0,
@@ -1212,13 +1188,9 @@
       }
 
       function getFilteredDecksByTag() {
-        let baseDecks = state.decks;
-        if (state.selectedDeckId === 'SHARED') {
-          baseDecks = baseDecks.filter((d) => Boolean(d.sharedOwnerUid));
-        }
-        if (!state.selectedTagFilter) return baseDecks;
+        if (!state.selectedTagFilter) return state.decks;
         const target = state.selectedTagFilter.toLowerCase();
-        return baseDecks.filter((d) =>
+        return state.decks.filter((d) =>
           getDeckFolders(d).some((t) => t.toLowerCase() === target)
         );
       }
@@ -1279,7 +1251,6 @@
       function updateCloudSyncUI(syncState = null) {
         const dot = document.getElementById('cloudStatusDot');
         const btnLabel = document.getElementById('cloudAccountBtnLabel');
-        const headerSignOutBtn = document.getElementById('headerSignOutBtn');
         const sidebarStatus = document.getElementById('sidebarSyncStatusText');
         const headerSaveBtn = document.getElementById('headerSaveCloudBtn');
         const headerSaveLabel = document.getElementById('headerSaveCloudLabel');
@@ -1290,9 +1261,6 @@
 
         if (state.user) {
           const label = state.user.email || (state.user.isAnonymous ? 'Guest Cloud Sync' : 'Teacher Account');
-          if (headerSignOutBtn && !isStudentMode) {
-            headerSignOutBtn.classList.remove('hidden');
-          }
           if (dot) {
             dot.className =
               syncState === 'saving'
@@ -1331,7 +1299,6 @@
           if (emailDisplay) emailDisplay.textContent = label;
           if (uidDisplay) uidDisplay.textContent = state.user.uid;
         } else {
-          if (headerSignOutBtn) headerSignOutBtn.classList.add('hidden');
           if (dot) dot.className = 'w-2.5 h-2.5 rounded-full bg-white';
           if (btnLabel) btnLabel.textContent = 'Create Account or Login';
           if (headerSaveBtn && headerSaveLabel) {
@@ -1523,291 +1490,165 @@
             });
           }
         } catch (err) {
-          console.warn('Collection group query fallback scanning teacher workspaces:', err);
-          try {
-            const workspacesCol = collection(db, 'artifacts', appId, 'public', 'data', 'teacherWorkspaces');
-            const wsSnap = await getDocs(workspacesCol);
-            for (const wsDoc of wsSnap.docs) {
-              const ownerUid = wsDoc.id;
-              if (state.user && ownerUid === state.user.uid) continue;
-              const ownerDecksCol = collection(db, 'artifacts', appId, 'public', 'data', 'teacherWorkspaces', ownerUid, 'decks');
-              const ownerDecksSnap = await getDocs(ownerDecksCol);
-              for (const deckDoc of ownerDecksSnap.docs) {
-                const dData = deckDoc.data();
-                const collabs = Array.isArray(dData.collaborators)
-                  ? dData.collaborators.map((e) => String(e).trim().toLowerCase())
-                  : [];
-                if (!collabs.includes(normalizedEmail)) continue;
-                if (state.decks.some((existing) => existing.id === dData.id)) continue;
-
-                state.decks.push({
-                  ...dData,
-                  sharedOwnerUid: ownerUid
-                });
-
-                const ownerCardsCol = collection(db, 'artifacts', appId, 'public', 'data', 'teacherWorkspaces', ownerUid, 'cards');
-                const ownerCardsSnap = await getDocs(query(ownerCardsCol, where('deckId', '==', dData.id)));
-                ownerCardsSnap.forEach((cDoc) => {
-                  const cData = cDoc.data();
-                  if (!state.cards.some((existing) => existing.id === cData.id)) {
-                    state.cards.push(cData);
-                  }
-                });
-              }
-            }
-          } catch (fallbackErr) {
-            console.warn('Shared collaborator decks fallback failed:', fallbackErr);
-          }
+          console.warn('Shared collaborator decks lookup skipped or requires index:', err);
         }
       }
 
-      async function loadTeacherCloudData(targetUid) {
-        if (!db || !targetUid) return false;
+      async function loadTeacherCloudData(uid) {
+        if (!db || !uid) return false;
         state.isHydratingCloud = true;
         try {
-          const isOwner = state.user && state.user.uid === targetUid && !isStudentMode;
-          const candidateAppIds = Array.from(
-            new Set([appId, 'flashcard-studio-default', 'default-app-id'])
-          );
+          const isOwner = Boolean(state.user && state.user.uid === uid && !isStudentMode);
+          const privateMetaRef = doc(db, 'artifacts', appId, 'users', uid, 'flashcardStudio', 'workspace');
+          const publicMetaRef = doc(db, 'artifacts', appId, 'public', 'data', 'teacherWorkspaces', uid);
 
-          let loadedDecks = [];
-          let loadedCards = [];
-          let foundMetaData = {};
-
-          for (const candidateId of candidateAppIds) {
-            const metaRef = isOwner
-              ? doc(db, 'artifacts', candidateId, 'users', targetUid, 'flashcardStudio', 'workspace')
-              : doc(db, 'artifacts', candidateId, 'public', 'data', 'teacherWorkspaces', targetUid);
-
-            const metaSnap = await getDoc(metaRef).catch(() => null);
-            const metaData = metaSnap && metaSnap.exists() ? metaSnap.data() : {};
-            if (Object.keys(metaData).length > 0 && Object.keys(foundMetaData).length === 0) {
-              foundMetaData = metaData;
+          let snap = null;
+          if (isOwner) {
+            try {
+              snap = await getDoc(privateMetaRef);
+            } catch (_) {
+              snap = null;
             }
+          }
+          if (!snap || !snap.exists()) {
+            snap = await getDoc(publicMetaRef);
+          }
 
+          if (snap && snap.exists()) {
+            const data = snap.data();
+            if (Array.isArray(data.publishedLinks)) state.publishedLinks = data.publishedLinks;
+            if (typeof data.googleFormUrl === 'string') state.googleFormUrl = data.googleFormUrl;
+
+            // Load v2 subcollection documents if present, or fall back to legacy inline arrays
             const decksCol = isOwner
-              ? collection(db, 'artifacts', candidateId, 'users', targetUid, 'flashcardDecks')
-              : collection(db, 'artifacts', candidateId, 'public', 'data', 'teacherWorkspaces', targetUid, 'decks');
-
+              ? collection(db, 'artifacts', appId, 'users', uid, 'flashcardDecks')
+              : collection(db, 'artifacts', appId, 'public', 'data', 'teacherWorkspaces', uid, 'decks');
             const cardsCol = isOwner
-              ? collection(db, 'artifacts', candidateId, 'users', targetUid, 'flashcardCards')
-              : collection(db, 'artifacts', candidateId, 'public', 'data', 'teacherWorkspaces', targetUid, 'cards');
+              ? collection(db, 'artifacts', appId, 'users', uid, 'flashcardCards')
+              : collection(db, 'artifacts', appId, 'public', 'data', 'teacherWorkspaces', uid, 'cards');
 
-            let [decksSnap, cardsSnap] = await Promise.all([
-              getDocs(decksCol).catch(() => ({ empty: true, forEach: () => {} })),
-              getDocs(cardsCol).catch(() => ({ empty: true, forEach: () => {} }))
+            const [decksSnap, cardsSnap] = await Promise.all([
+              getDocs(decksCol).catch(() => null),
+              getDocs(cardsCol).catch(() => null)
             ]);
 
-            // Fallback to public teacherWorkspaces if private collection is empty
-            if (isOwner && decksSnap.empty) {
-              const pubDecksCol = collection(db, 'artifacts', candidateId, 'public', 'data', 'teacherWorkspaces', targetUid, 'decks');
-              const pubCardsCol = collection(db, 'artifacts', candidateId, 'public', 'data', 'teacherWorkspaces', targetUid, 'cards');
-              const [pubDecksSnap, pubCardsSnap] = await Promise.all([
-                getDocs(pubDecksCol).catch(() => ({ empty: true, forEach: () => {} })),
-                getDocs(pubCardsCol).catch(() => ({ empty: true, forEach: () => {} }))
-              ]);
-              if (!pubDecksSnap.empty) {
-                decksSnap = pubDecksSnap;
-                cardsSnap = pubCardsSnap;
+            if (decksSnap && !decksSnap.empty) {
+              const loadedDecks = [];
+              decksSnap.forEach((d) => loadedDecks.push(d.data()));
+              if (Array.isArray(data.deckIds) && data.deckIds.length > 0) {
+                const orderMap = new Map(data.deckIds.map((id, i) => [id, i]));
+                loadedDecks.sort((a, b) => (orderMap.get(a.id) ?? 9999) - (orderMap.get(b.id) ?? 9999));
               }
+              state.decks = loadedDecks;
+            } else if (Array.isArray(data.decks)) {
+              state.decks = data.decks;
             }
 
-            decksSnap.forEach((d) => {
-              const data = d.data();
-              if (data && data.id && !loadedDecks.some((existing) => existing.id === data.id)) {
-                loadedDecks.push(data);
+            if (cardsSnap && !cardsSnap.empty) {
+              const loadedCards = [];
+              cardsSnap.forEach((c) => loadedCards.push(c.data()));
+              if (Array.isArray(data.cardIds) && data.cardIds.length > 0) {
+                const orderMap = new Map(data.cardIds.map((id, i) => [id, i]));
+                loadedCards.sort((a, b) => (orderMap.get(a.id) ?? 9999) - (orderMap.get(b.id) ?? 9999));
               }
-            });
-            cardsSnap.forEach((c) => {
-              const data = c.data();
-              if (data && data.id && !loadedCards.some((existing) => existing.id === data.id)) {
-                loadedCards.push(data);
-              }
-            });
-
-            // Backward compatibility for legacy single-document schema
-            if (Array.isArray(metaData.decks)) {
-              metaData.decks.forEach((d) => {
-                if (d && d.id && !loadedDecks.some((existing) => existing.id === d.id)) {
-                  loadedDecks.push(d);
-                }
-              });
-            }
-            if (Array.isArray(metaData.cards)) {
-              metaData.cards.forEach((c) => {
-                if (c && c.id && !loadedCards.some((existing) => existing.id === c.id)) {
-                  loadedCards.push(c);
-                }
-              });
+              state.cards = loadedCards;
+            } else if (Array.isArray(data.cards)) {
+              state.cards = data.cards;
             }
 
-            if (loadedDecks.length > 0 || loadedCards.length > 0) {
-              appId = candidateId;
-              break;
-            }
-          }
-
-          // Cross-appId collectionGroup recovery if decks were saved under an environment-specific appId
-          if (loadedDecks.length === 0) {
-            try {
-              const cgDecksSnap = await getDocs(
-                query(collectionGroup(db, 'decks'), where('ownerUid', '==', targetUid))
-              );
-              const recoveredDeckIds = new Set();
-              cgDecksSnap.forEach((dSnap) => {
-                const dData = dSnap.data();
-                if (dData && dData.id && !loadedDecks.some((e) => e.id === dData.id)) {
-                  loadedDecks.push(dData);
-                  recoveredDeckIds.add(dData.id);
-                  const pathSegments = dSnap.ref.path.split('/');
-                  if (pathSegments[0] === 'artifacts' && pathSegments[1]) {
-                    appId = pathSegments[1];
-                  }
-                }
-              });
-              if (recoveredDeckIds.size > 0) {
-                const cgCardsSnap = await getDocs(collectionGroup(db, 'cards'));
-                cgCardsSnap.forEach((cSnap) => {
-                  const cData = cSnap.data();
-                  if (cData && cData.id && recoveredDeckIds.has(cData.deckId) && !loadedCards.some((e) => e.id === cData.id)) {
-                    loadedCards.push(cData);
-                  }
-                });
-              }
-            } catch (cgErr) {
-              console.warn('Cross-appId recovery query skipped:', cgErr);
-            }
-          }
-
-          // Filter decks if student link specifies ?decks=id1,id2
-          if (isStudentMode && allowedDecksParam) {
-            const allowedSet = new Set(
-              allowedDecksParam
-                .split(',')
-                .map((s) => s.trim())
-                .filter(Boolean)
-            );
-            loadedDecks = loadedDecks.filter((d) => allowedSet.has(d.id));
-            loadedCards = loadedCards.filter((c) => allowedSet.has(c.deckId));
-          }
-
-          state.decks = loadedDecks;
-          state.cards = loadedCards;
-          if (!isStudentMode) {
-            state.publishedLinks = Array.isArray(foundMetaData.publishedLinks) ? foundMetaData.publishedLinks : [];
-            state.googleFormUrl = foundMetaData.googleFormUrl || '';
-            if (state.user?.email) {
+            if (isOwner && state.user?.email) {
               await loadSharedCollaboratorDecks(state.user.email);
             }
-          } else if (foundMetaData.googleFormUrl && !state.googleFormUrl) {
-            state.googleFormUrl = foundMetaData.googleFormUrl;
-          }
 
-          state.practiceDeckIds = new Set(state.decks.map((d) => d.id));
-          state.publishSelectedDeckIds = new Set(state.decks.map((d) => d.id));
-          return true;
+            if (isStudentMode && allowedDecksParam) {
+              const allowedSet = new Set(allowedDecksParam.split(',').filter(Boolean));
+              if (allowedSet.size > 0) {
+                state.decks = state.decks.filter((d) => allowedSet.has(d.id));
+                state.cards = state.cards.filter((c) => allowedSet.has(c.deckId));
+              }
+            }
+            if (isStudentMode) {
+              state.practiceDeckIds = new Set(state.decks.map((d) => d.id));
+              renderAll();
+            }
+            return true;
+          } else if (isOwner && state.user?.email) {
+            await loadSharedCollaboratorDecks(state.user.email);
+            return state.decks.length > 0;
+          }
         } catch (err) {
-          console.error('Failed to load cloud workspace:', err);
-          return false;
+          console.warn('Could not load cloud workspace:', err);
         } finally {
           state.isHydratingCloud = false;
         }
+        return false;
       }
 
-      async function initFirebaseBackend() {
+      async function initFirebaseBackend(overrideConfig = null) {
         try {
-          const config =
-            typeof __firebase_config !== 'undefined' && __firebase_config
+          let rawConfig = overrideConfig || HARDCODED_FIREBASE_CONFIG;
+          if (!rawConfig && typeof __firebase_config !== 'undefined' && __firebase_config) {
+            rawConfig = typeof __firebase_config === 'string'
               ? JSON.parse(__firebase_config)
-              : HARDCODED_FIREBASE_CONFIG;
+              : __firebase_config;
+          } else if (!rawConfig && typeof window !== 'undefined' && window.__firebase_config) {
+            rawConfig = typeof window.__firebase_config === 'string'
+              ? JSON.parse(window.__firebase_config)
+              : window.__firebase_config;
+          }
 
-          firebaseAppInstance = initializeApp(config);
+          if (!rawConfig || !rawConfig.apiKey) {
+            updateCloudSyncUI();
+            return false;
+          }
+
+          const instanceName = overrideConfig ? `custom_${Date.now()}` : '[DEFAULT]';
+          firebaseAppInstance = instanceName === '[DEFAULT]'
+            ? initializeApp(rawConfig)
+            : initializeApp(rawConfig, instanceName);
+
           auth = getAuth(firebaseAppInstance);
           db = getFirestore(firebaseAppInstance);
 
+          // Persist teacher sign-in across page refreshes until explicit logout
           await setPersistence(auth, browserLocalPersistence).catch(() => {});
 
-          if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-            await signInWithCustomToken(auth, __initial_auth_token).catch(() => {});
+          // Wait for Firebase Auth to restore any existing persisted personal account session first
+          if (typeof auth.authStateReady === 'function') {
+            await auth.authStateReady();
+          }
+
+          if (!auth.currentUser && isStudentMode) {
+            await signInAnonymously(auth).catch(() => {});
           }
 
           onAuthStateChanged(auth, async (user) => {
             state.user = user || null;
-            updateCloudSyncUI();
             if (user && !isStudentMode) {
               state.teacherUid = user.uid;
               await loadTeacherCloudData(user.uid);
+              state.practiceDeckIds = new Set(state.decks.map((d) => d.id));
               renderAll();
             }
+            updateCloudSyncUI();
           });
 
           return true;
         } catch (err) {
-          console.warn('Firebase initialization fallback:', err);
+          console.warn('Firebase initialization failed:', err);
+          auth = null;
+          db = null;
           updateCloudSyncUI();
           return false;
         }
       }
 
       /* --------------------------------------------------------------------------
-         5. VOICE RECORDING HELPER
-      -------------------------------------------------------------------------- */
-      async function toggleVoiceRecording(targetKey, buttonEl, onAudioReady) {
-        if (activeRecorder && activeRecorder.state === 'recording') {
-          activeRecorder.stop();
-          return;
-        }
-        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-          showToast('Microphone recording is not supported in this browser');
-          return;
-        }
-        try {
-          const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-          const chunks = [];
-          const recorder = new MediaRecorder(stream);
-          activeRecorder = recorder;
-          activeRecordingTarget = targetKey;
-
-          const originalHtml = buttonEl ? buttonEl.innerHTML : '';
-          if (buttonEl) {
-            buttonEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-[#EB5E25] animate-ping"></span><span>Stop Recording</span>`;
-            buttonEl.classList.add('border-[#EB5E25]', 'bg-rose-50', 'text-[#EB5E25]');
-          }
-
-          recorder.ondataavailable = (e) => {
-            if (e.data && e.data.size > 0) chunks.push(e.data);
-          };
-
-          recorder.onstop = () => {
-            stream.getTracks().forEach((t) => t.stop());
-            activeRecorder = null;
-            activeRecordingTarget = null;
-            if (buttonEl) {
-              buttonEl.innerHTML = originalHtml;
-              buttonEl.classList.remove('border-[#EB5E25]', 'bg-rose-50', 'text-[#EB5E25]');
-            }
-            const blob = new Blob(chunks, { type: 'audio/webm' });
-            const reader = new FileReader();
-            reader.onload = () => onAudioReady(String(reader.result || ''));
-            reader.readAsDataURL(blob);
-          };
-
-          recorder.start();
-          showToast('Recording audio... Click again to stop.');
-        } catch (_) {
-          showToast('Microphone permission denied or unavailable');
-        }
-      }
-
-      /* --------------------------------------------------------------------------
-         6. SIDEBAR & TEACHER STUDIO RENDERERS
+         5. RENDERING: SIDEBAR, HEADER & SHARED LINKS
       -------------------------------------------------------------------------- */
       function renderSidebar() {
-        const isPracticeOrStudent = isStudentMode || state.activeView === 'practice';
         const allDecksBtn = document.getElementById('selectAllDecksBtn');
         const allCountBadge = document.getElementById('allDecksCountBadge');
-        const sharedDecksBtn = document.getElementById('selectSharedWithMeBtn');
-        const sharedCountBadge = document.getElementById('sharedWithMeCountBadge');
         const listContainer = document.getElementById('deckListContainer');
         const tagFilterWrap = document.getElementById('sidebarTagFilterWrap');
         const tagChipsContainer = document.getElementById('sidebarTagChipsContainer');
@@ -1815,14 +1656,56 @@
         const studentMultiBar = document.getElementById('studentDeckMultiControls');
         const studentCountBadge = document.getElementById('studentSelectedDecksCountBadge');
 
-        const sharedDecksList = state.decks.filter((d) => Boolean(d.sharedOwnerUid));
-
         if (allCountBadge) {
           allCountBadge.textContent = String(state.cards.length);
         }
-        if (sharedCountBadge) {
-          sharedCountBadge.textContent = String(sharedDecksList.length);
+
+        // Folder filter chips in sidebar
+        const uniqueTags = getAllUniqueTags();
+        if (tagFilterWrap && tagChipsContainer) {
+          if (uniqueTags.length > 0) {
+            tagFilterWrap.classList.remove('hidden');
+            if (clearTagBtn) {
+              clearTagBtn.classList.toggle('hidden', !state.selectedTagFilter);
+            }
+            tagChipsContainer.innerHTML = uniqueTags
+              .map((tag) => {
+                const isSelected = state.selectedTagFilter.toLowerCase() === tag.toLowerCase();
+                return `
+                  <button type="button" data-sidebar-tag="${escapeHtml(tag)}" class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all ${
+                    isSelected
+                      ? 'bg-[#F1992C] text-white shadow-2xs'
+                      : 'bg-white hover:bg-amber-100/70 text-slate-700 border border-slate-200/90'
+                  }">
+                    📁 ${escapeHtml(tag)}
+                  </button>
+                `;
+              })
+              .join('');
+
+            tagChipsContainer.querySelectorAll('[data-sidebar-tag]').forEach((btn) => {
+              btn.addEventListener('click', () => {
+                const clickedTag = btn.getAttribute('data-sidebar-tag') || '';
+                state.selectedTagFilter =
+                  state.selectedTagFilter.toLowerCase() === clickedTag.toLowerCase() ? '' : clickedTag;
+                state.selectedDeckId = 'ALL';
+                renderAll();
+              });
+            });
+          } else {
+            tagFilterWrap.classList.add('hidden');
+          }
         }
+
+        const isPracticeOrStudent = isStudentMode || state.activeView === 'practice';
+        if (studentMultiBar) {
+          studentMultiBar.classList.toggle('hidden', !isPracticeOrStudent);
+          studentMultiBar.classList.toggle('flex', isPracticeOrStudent);
+        }
+        if (studentCountBadge) {
+          studentCountBadge.textContent = `${state.practiceDeckIds.size} of ${state.decks.length} selected`;
+        }
+
         if (allDecksBtn) {
           allDecksBtn.classList.toggle('hidden', isPracticeOrStudent);
           const isAllActive = state.selectedDeckId === 'ALL';
@@ -1838,68 +1721,9 @@
           }
         }
 
-        if (sharedDecksBtn) {
-          sharedDecksBtn.classList.toggle('hidden', isPracticeOrStudent);
-          const isSharedActive = state.selectedDeckId === 'SHARED';
-          sharedDecksBtn.className = `w-full ${isPracticeOrStudent ? 'hidden' : 'flex'} items-center justify-between px-3 py-2.5 rounded-xl border text-left transition-all ${
-            isSharedActive
-              ? 'bg-[#029AD7] text-white border-[#029AD7] shadow-2xs'
-              : 'bg-stone-50 hover:bg-slate-100 text-slate-700 border-slate-200/80'
-          }`;
-          if (sharedCountBadge) {
-            sharedCountBadge.className = `text-xs font-bold px-2 py-0.5 rounded-full ${
-              isSharedActive ? 'bg-white/25 text-white' : 'bg-white text-slate-600 border border-slate-200'
-            }`;
-          }
-        }
-
-        // Folder Filter Chips in Sidebar
-        const allFolders = getAllUniqueTags();
-        if (tagFilterWrap && tagChipsContainer) {
-          if (allFolders.length > 0) {
-            tagFilterWrap.classList.remove('hidden');
-            if (clearTagBtn) clearTagBtn.classList.toggle('hidden', !state.selectedTagFilter);
-            tagChipsContainer.innerHTML = allFolders
-              .map((folder) => {
-                const isSelected = state.selectedTagFilter.toLowerCase() === folder.toLowerCase();
-                return `
-                  <button type="button" data-sidebar-folder="${escapeHtml(folder)}" class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors ${
-                    isSelected
-                      ? 'bg-[#F1992C] text-white shadow-2xs'
-                      : 'bg-white hover:bg-amber-100/70 text-slate-700 border border-amber-200/80'
-                  }">
-                    📁 ${escapeHtml(folder)}
-                  </button>
-                `;
-              })
-              .join('');
-
-            tagChipsContainer.querySelectorAll('[data-sidebar-folder]').forEach((btn) => {
-              btn.addEventListener('click', () => {
-                const clicked = btn.getAttribute('data-sidebar-folder') || '';
-                state.selectedTagFilter =
-                  state.selectedTagFilter.toLowerCase() === clicked.toLowerCase() ? '' : clicked;
-                if (state.selectedDeckId !== 'SHARED') state.selectedDeckId = 'ALL';
-                renderAll();
-              });
-            });
-          } else {
-            tagFilterWrap.classList.add('hidden');
-          }
-        }
-
-        // Student Multi-Deck Quick Bar
-        if (studentMultiBar) {
-          studentMultiBar.classList.toggle('hidden', !isPracticeOrStudent);
-          studentMultiBar.classList.toggle('flex', isPracticeOrStudent);
-          if (studentCountBadge) {
-            studentCountBadge.textContent = `${state.practiceDeckIds.size} selected`;
-          }
-        }
-
-        // Render Deck Items
-        if (!listContainer) return;
         const visibleDecks = getFilteredDecksByTag();
+        if (!listContainer) return;
+
         if (visibleDecks.length === 0) {
           listContainer.innerHTML = `<p class="text-xs text-slate-400 text-center py-4">No decks in this view.</p>`;
           return;
@@ -1908,510 +1732,205 @@
         listContainer.innerHTML = visibleDecks
           .map((deck) => {
             const count = state.cards.filter((c) => c.deckId === deck.id).length;
-            const isChecked = state.practiceDeckIds.has(deck.id);
-            const isActive = !isPracticeOrStudent && state.selectedDeckId === deck.id;
             const folders = getDeckFolders(deck);
+            const collabCount = Array.isArray(deck.collaborators) ? deck.collaborators.length : 0;
+            const isSharedWithMe = Boolean(deck.sharedOwnerUid);
+            const isSelectedStudio = !isPracticeOrStudent && state.selectedDeckId === deck.id;
+            const isCheckedStudent = isPracticeOrStudent && state.practiceDeckIds.has(deck.id);
 
-            if (isPracticeOrStudent) {
-              return `
-                <label class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl border cursor-pointer transition-all ${
-                  isChecked
+            return `
+              <div
+                data-deck-item="${escapeHtml(deck.id)}"
+                draggable="${!isPracticeOrStudent ? 'true' : 'false'}"
+                class="group flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl border cursor-pointer transition-all ${
+                  isSelectedStudio || isCheckedStudent
                     ? 'bg-sky-50/90 border-[#029AD7] text-slate-900 shadow-2xs'
                     : 'bg-white hover:bg-stone-50 border-slate-200/80 text-slate-700'
-                }">
-                  <div class="flex items-center gap-2.5 min-w-0">
-                    <input type="checkbox" data-student-deck-cb="${escapeHtml(deck.id)}" ${isChecked ? 'checked' : ''} class="rounded border-slate-300 text-[#029AD7]" />
-                    <span class="w-3 h-3 rounded-full shrink-0" style="background-color: ${escapeHtml(deck.color || '#029AD7')}"></span>
-                    <span class="font-bold text-xs truncate">${escapeHtml(deck.name)}</span>
-                  </div>
-                  <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 shrink-0">${count}</span>
-                </label>
-              `;
-            }
-
-            return `
-              <div data-sidebar-deck-id="${escapeHtml(deck.id)}" class="group flex items-center justify-between px-3 py-2.5 rounded-xl border cursor-pointer transition-all ${
-                isActive
-                  ? 'bg-slate-900 text-white border-slate-900 shadow-2xs'
-                  : 'bg-white hover:bg-stone-50 text-slate-800 border-slate-200/80'
-              }">
+                }"
+              >
                 <div class="flex items-center gap-2.5 min-w-0 flex-1">
-                  <span class="w-3 h-3 rounded-full shrink-0" style="background-color: ${escapeHtml(deck.color || '#029AD7')}"></span>
+                  ${
+                    isPracticeOrStudent
+                      ? `<input type="checkbox" ${isCheckedStudent ? 'checked' : ''} class="w-4 h-4 rounded border-slate-300 text-[#029AD7] focus:ring-[#029AD7] pointer-events-none" />`
+                      : `<span class="w-3.5 h-3.5 rounded-full shrink-0 shadow-2xs" style="background-color: ${escapeHtml(deck.color || '#029AD7')}"></span>`
+                  }
                   <div class="min-w-0 flex-1">
-                    <div class="font-bold text-xs truncate">${escapeHtml(deck.name)}</div>
+                    <div class="font-bold text-xs truncate flex items-center gap-1">
+                      <span class="truncate">${escapeHtml(deck.name)}</span>
+                      ${isSharedWithMe ? '<span title="Shared with you" class="text-[10px] px-1.5 py-0.2 rounded bg-sky-100 text-[#029AD7] shrink-0">Shared</span>' : collabCount > 0 ? `<span title="Shared with ${collabCount} collaborator(s)" class="text-[10px] text-[#029AD7] shrink-0">👥</span>` : ''}
+                    </div>
                     ${
                       folders.length > 0
-                        ? `<div class="text-[10px] truncate ${isActive ? 'text-slate-300' : 'text-[#958E8C]'}">📁 ${escapeHtml(folders.join(', '))}</div>`
+                        ? `<div class="text-[10px] text-[#958E8C] truncate">📁 ${escapeHtml(folders.join(', '))}</div>`
                         : ''
                     }
                   </div>
                 </div>
-                <div class="flex items-center gap-1.5 shrink-0">
-                  <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${
-                    isActive ? 'bg-white/20 text-white' : 'bg-stone-100 text-slate-600'
-                  }">${count}</span>
+                <div class="flex items-center gap-1 shrink-0">
+                  ${
+                    !isPracticeOrStudent
+                      ? `<button
+                          type="button"
+                          data-edit-sidebar-deck="${escapeHtml(deck.id)}"
+                          title="Edit deck name, folder & collaborators"
+                          aria-label="Edit deck ${escapeHtml(deck.name)}"
+                          class="p-1.5 rounded-lg text-slate-400 hover:text-[#029AD7] hover:bg-white border border-transparent hover:border-slate-200 transition-colors"
+                        >
+                          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                          </svg>
+                        </button>`
+                      : ''
+                  }
+                  <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">${count}</span>
                 </div>
               </div>
             `;
           })
           .join('');
 
-        if (isPracticeOrStudent) {
-          listContainer.querySelectorAll('[data-student-deck-cb]').forEach((cb) => {
-            cb.addEventListener('change', () => {
-              const id = cb.getAttribute('data-student-deck-cb');
-              if (cb.checked) state.practiceDeckIds.add(id);
-              else state.practiceDeckIds.delete(id);
+        listContainer.querySelectorAll('[data-edit-sidebar-deck]').forEach((btn) => {
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const deckId = btn.getAttribute('data-edit-sidebar-deck');
+            if (deckId) {
+              closeMobileSidebar();
+              openDeckModal(deckId);
+            }
+          });
+        });
+
+        listContainer.querySelectorAll('[data-deck-item]').forEach((el) => {
+          const deckId = el.getAttribute('data-deck-item');
+          el.addEventListener('click', () => {
+            if (isPracticeOrStudent) {
+              if (state.practiceDeckIds.has(deckId)) {
+                state.practiceDeckIds.delete(deckId);
+              } else {
+                state.practiceDeckIds.add(deckId);
+              }
               state.practiceIndex = 0;
               state.practiceFlipped = false;
+              renderSidebar();
+              renderPracticeView();
+            } else {
+              state.selectedDeckId = deckId;
               renderAll();
-            });
+            }
+            closeMobileSidebar();
           });
-        } else {
-          listContainer.querySelectorAll('[data-sidebar-deck-id]').forEach((el) => {
-            el.addEventListener('click', () => {
-              state.selectedDeckId = el.getAttribute('data-sidebar-deck-id');
-              closeMobileSidebar();
-              renderAll();
-            });
+
+          // Allow dropping a card onto a sidebar deck to move it
+          el.addEventListener('dragover', (e) => {
+            if (state.draggedCardId) {
+              e.preventDefault();
+              el.classList.add('ring-2', 'ring-[#029AD7]');
+            }
           });
-        }
+          el.addEventListener('dragleave', () => {
+            el.classList.remove('ring-2', 'ring-[#029AD7]');
+          });
+          el.addEventListener('drop', (e) => {
+            e.preventDefault();
+            el.classList.remove('ring-2', 'ring-[#029AD7]');
+            if (state.draggedCardId && deckId) {
+              const card = state.cards.find((c) => c.id === state.draggedCardId);
+              if (card && card.deckId !== deckId) {
+                card.deckId = deckId;
+                state.draggedCardId = null;
+                saveWorkspaceToCloud();
+                renderAll();
+                showToast('Moved flashcard to deck');
+              }
+            }
+          });
+        });
       }
 
-      function renderBulkSpreadsheetEditor(cardsToEdit) {
-        const container = document.getElementById('bulkInlineEditorContainer');
-        if (!container) return;
+      /* --------------------------------------------------------------------------
+         6. RENDERING: TEACHER STUDIO VIEW
+      -------------------------------------------------------------------------- */
+      function getVisibleStudioCards() {
+        const query = state.searchQuery.trim().toLowerCase();
+        const allowedDeckIds = new Set(getFilteredDecksByTag().map((d) => d.id));
 
-        if (cardsToEdit.length === 0) {
-          container.innerHTML = `
-            <div class="bg-white rounded-2xl border border-slate-200 p-6 text-center text-xs text-slate-500">
-              No flashcards in this view yet. Click <strong>+ Add Card</strong> above to start adding rows.
-            </div>
-          `;
-          return;
-        }
-
-        container.innerHTML = cardsToEdit
-          .map((card, rowIdx) => {
-            const defs = getCardDefinitions(card);
-            const editableDefs =
-              defs.length > 0 ? defs : [{ id: generateId('def'), text: '', image: '', audio: '' }];
-
-            const deckOptions = state.decks
-              .map(
-                (d) =>
-                  `<option value="${escapeHtml(d.id)}" ${d.id === card.deckId ? 'selected' : ''}>${escapeHtml(d.name)}</option>`
-              )
-              .join('');
-
-            return `
-              <div data-bulk-row="${escapeHtml(card.id)}" class="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-2xs space-y-3">
-                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
-                  <div class="flex items-center gap-2">
-                    <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 font-extrabold text-[11px]">#${rowIdx + 1}</span>
-                    <select data-bulk-deck class="px-2.5 py-1 rounded-lg bg-stone-50 border border-slate-200 text-xs font-bold text-slate-700">
-                      ${deckOptions}
-                    </select>
-                  </div>
-                  <div class="flex items-center gap-3">
-                    <button type="button" data-bulk-add-def="${escapeHtml(card.id)}" class="text-xs font-bold text-[#029AD7] hover:underline">
-                      + Add Definition
-                    </button>
-                    <button type="button" data-bulk-delete="${escapeHtml(card.id)}" class="text-xs font-bold text-[#EB5E25] hover:underline">
-                      Delete Card
-                    </button>
-                  </div>
-                </div>
-
-                <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                  <!-- Front Column: Term + Front Image + Front Audio -->
-                  <div class="p-3 rounded-xl bg-sky-50/50 border border-sky-200/80 space-y-2.5">
-                    <div>
-                      <label class="block text-[10px] font-extrabold uppercase tracking-wider text-[#029AD7] mb-1">Front Word / Term</label>
-                      <input type="text" data-bulk-front value="${escapeHtml(card.front || '')}" placeholder="Term..." class="w-full px-3 py-2 rounded-xl bg-white border border-sky-200 text-sm font-bold text-slate-900 focus:outline-none focus:border-[#029AD7]" />
-                    </div>
-
-                    <div class="flex flex-wrap items-center gap-1.5">
-                      <label class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white hover:bg-sky-50 border border-slate-200 text-[11px] font-bold text-slate-700 cursor-pointer">
-                        <span>🖼️ ${card.frontImage ? 'Change Image' : 'Add Image'}</span>
-                        <input type="file" accept="image/*" data-bulk-front-img="${escapeHtml(card.id)}" class="hidden" />
-                      </label>
-                      <button type="button" data-bulk-front-rec="${escapeHtml(card.id)}" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white hover:bg-rose-50 border border-slate-200 text-[11px] font-bold text-slate-700">
-                        🎙️ Record Voice
-                      </button>
-                      <label class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white hover:bg-sky-50 border border-slate-200 text-[11px] font-bold text-slate-700 cursor-pointer">
-                        <span>📁 Upload Audio</span>
-                        <input type="file" accept="audio/*" data-bulk-front-audio="${escapeHtml(card.id)}" class="hidden" />
-                      </label>
-                      ${
-                        card.frontImage
-                          ? `<button type="button" data-bulk-clear-front-img="${escapeHtml(card.id)}" class="text-[11px] font-bold text-[#EB5E25] hover:underline">Remove Image</button>`
-                          : ''
-                      }
-                      ${
-                        card.frontAudio
-                          ? `<button type="button" data-bulk-clear-front-audio="${escapeHtml(card.id)}" class="text-[11px] font-bold text-[#EB5E25] hover:underline">Remove Audio</button>`
-                          : ''
-                      }
-                    </div>
-
-                    ${
-                      card.frontImage
-                        ? `<img src="${escapeHtml(card.frontImage)}" alt="Front visual" class="max-h-24 rounded-lg object-contain bg-white p-1 border border-sky-100" />`
-                        : ''
-                    }
-                    ${
-                      card.frontAudio
-                        ? `<audio src="${escapeHtml(card.frontAudio)}" controls class="w-full h-8"></audio>`
-                        : ''
-                    }
-                  </div>
-
-                  <!-- Back Column: Definitions + Per-Definition Images & Audio -->
-                  <div class="space-y-2.5">
-                    ${editableDefs
-                      .map(
-                        (def, dIdx) => `
-                        <div class="p-3 rounded-xl bg-amber-50/50 border border-amber-200/80 space-y-2">
-                          <div class="flex items-center justify-between">
-                            <label class="block text-[10px] font-extrabold uppercase tracking-wider text-[#b56d14]">Definition ${dIdx + 1}</label>
-                            ${
-                              editableDefs.length > 1
-                                ? `<button type="button" data-bulk-remove-def="${escapeHtml(card.id)}:${dIdx}" class="text-[11px] font-bold text-[#EB5E25] hover:underline">Remove</button>`
-                                : ''
-                            }
-                          </div>
-                          <input type="text" data-bulk-def-idx="${dIdx}" value="${escapeHtml(def.text || '')}" placeholder="Definition ${dIdx + 1}..." class="w-full px-3 py-2 rounded-xl bg-white border border-amber-200 text-sm text-slate-900 focus:outline-none focus:border-[#F1992C]" />
-
-                          <div class="flex flex-wrap items-center gap-1.5">
-                            <label class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white hover:bg-amber-50 border border-slate-200 text-[11px] font-bold text-slate-700 cursor-pointer">
-                              <span>🖼️ ${def.image ? 'Change Image' : 'Add Image'}</span>
-                              <input type="file" accept="image/*" data-bulk-def-img="${escapeHtml(card.id)}:${dIdx}" class="hidden" />
-                            </label>
-                            <button type="button" data-bulk-def-rec="${escapeHtml(card.id)}:${dIdx}" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white hover:bg-rose-50 border border-slate-200 text-[11px] font-bold text-slate-700">
-                              🎙️ Record Voice
-                            </button>
-                            <label class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white hover:bg-amber-50 border border-slate-200 text-[11px] font-bold text-slate-700 cursor-pointer">
-                              <span>📁 Upload Audio</span>
-                              <input type="file" accept="audio/*" data-bulk-def-audio="${escapeHtml(card.id)}:${dIdx}" class="hidden" />
-                            </label>
-                            ${
-                              def.image
-                                ? `<button type="button" data-bulk-clear-def-img="${escapeHtml(card.id)}:${dIdx}" class="text-[11px] font-bold text-[#EB5E25] hover:underline">Remove Image</button>`
-                                : ''
-                            }
-                            ${
-                              def.audio
-                                ? `<button type="button" data-bulk-clear-def-audio="${escapeHtml(card.id)}:${dIdx}" class="text-[11px] font-bold text-[#EB5E25] hover:underline">Remove Audio</button>`
-                                : ''
-                            }
-                          </div>
-
-                          ${
-                            def.image
-                              ? `<img src="${escapeHtml(def.image)}" alt="Definition ${dIdx + 1}" class="max-h-24 rounded-lg object-contain bg-white p-1 border border-amber-100" />`
-                              : ''
-                          }
-                          ${
-                            def.audio
-                              ? `<audio src="${escapeHtml(def.audio)}" controls class="w-full h-8"></audio>`
-                              : ''
-                          }
-                        </div>
-                      `
-                      )
-                      .join('')}
-                  </div>
-                </div>
-              </div>
-            `;
-          })
-          .join('');
-
-        container.querySelectorAll('[data-bulk-row]').forEach((rowEl) => {
-          const cardId = rowEl.getAttribute('data-bulk-row');
-          const flushRow = () => {
-            const card = state.cards.find((c) => c.id === cardId);
-            if (!card) return;
-            const deckSel = rowEl.querySelector('[data-bulk-deck]');
-            const frontInp = rowEl.querySelector('[data-bulk-front]');
-            if (deckSel) card.deckId = deckSel.value;
-            if (frontInp) card.front = frontInp.value.trim();
-
-            const existingDefs = getCardDefinitions(card);
-            if (existingDefs.length === 0) {
-              existingDefs.push({ id: generateId('def'), text: '', image: '', audio: '' });
-            }
-
-            rowEl.querySelectorAll('[data-bulk-def-idx]').forEach((defInp) => {
-              const idx = Number(defInp.getAttribute('data-bulk-def-idx'));
-              if (!existingDefs[idx]) {
-                existingDefs[idx] = { id: generateId('def'), text: '', image: '', audio: '' };
-              }
-              existingDefs[idx].text = defInp.value.trim();
-            });
-
-            card.definitions = existingDefs.filter((d) => d.text || d.image || d.audio);
-          };
-
-          rowEl.addEventListener('flushBulkRow', flushRow);
-          rowEl.querySelectorAll('input[type="text"], select').forEach((inp) => {
-            inp.addEventListener('change', flushRow);
-          });
-        });
-
-        // Front Image / Audio handlers in Bulk Editor
-        container.querySelectorAll('[data-bulk-front-img]').forEach((inp) => {
-          inp.addEventListener('change', (e) => {
-            const card = state.cards.find((c) => c.id === inp.getAttribute('data-bulk-front-img'));
-            const file = e.target.files?.[0];
-            if (!card || !file) return;
-            readFileAsDataUrl(file, (url) => {
-              card.frontImage = url;
-              renderTeacherStudio();
-            });
-          });
-        });
-        container.querySelectorAll('[data-bulk-clear-front-img]').forEach((btn) => {
-          btn.addEventListener('click', () => {
-            const card = state.cards.find((c) => c.id === btn.getAttribute('data-bulk-clear-front-img'));
-            if (card) {
-              card.frontImage = '';
-              renderTeacherStudio();
-            }
-          });
-        });
-        container.querySelectorAll('[data-bulk-front-rec]').forEach((btn) => {
-          btn.addEventListener('click', (e) => {
-            const cardId = btn.getAttribute('data-bulk-front-rec');
-            const card = state.cards.find((c) => c.id === cardId);
-            if (!card) return;
-            toggleVoiceRecording(`bulk_front_${cardId}`, e.currentTarget, (url) => {
-              card.frontAudio = url;
-              renderTeacherStudio();
-            });
-          });
-        });
-        container.querySelectorAll('[data-bulk-front-audio]').forEach((inp) => {
-          inp.addEventListener('change', (e) => {
-            const card = state.cards.find((c) => c.id === inp.getAttribute('data-bulk-front-audio'));
-            const file = e.target.files?.[0];
-            if (!card || !file) return;
-            readFileAsDataUrl(file, (url) => {
-              card.frontAudio = url;
-              renderTeacherStudio();
-            });
-          });
-        });
-        container.querySelectorAll('[data-bulk-clear-front-audio]').forEach((btn) => {
-          btn.addEventListener('click', () => {
-            const card = state.cards.find((c) => c.id === btn.getAttribute('data-bulk-clear-front-audio'));
-            if (card) {
-              card.frontAudio = '';
-              renderTeacherStudio();
-            }
-          });
-        });
-
-        // Definition Add / Remove / Image / Audio handlers in Bulk Editor
-        container.querySelectorAll('[data-bulk-add-def]').forEach((btn) => {
-          btn.addEventListener('click', () => {
-            const card = state.cards.find((c) => c.id === btn.getAttribute('data-bulk-add-def'));
-            if (!card) return;
-            const defs = getCardDefinitions(card);
-            if (defs.length === 0) defs.push({ id: generateId('def'), text: '', image: '', audio: '' });
-            defs.push({ id: generateId('def'), text: '', image: '', audio: '' });
-            card.definitions = defs;
-            renderTeacherStudio();
-          });
-        });
-        container.querySelectorAll('[data-bulk-remove-def]').forEach((btn) => {
-          btn.addEventListener('click', () => {
-            const [cardId, idxStr] = btn.getAttribute('data-bulk-remove-def').split(':');
-            const card = state.cards.find((c) => c.id === cardId);
-            if (!card) return;
-            const defs = getCardDefinitions(card);
-            defs.splice(Number(idxStr), 1);
-            card.definitions = defs;
-            renderTeacherStudio();
-          });
-        });
-        container.querySelectorAll('[data-bulk-def-img]').forEach((inp) => {
-          inp.addEventListener('change', (e) => {
-            const [cardId, idxStr] = inp.getAttribute('data-bulk-def-img').split(':');
-            const card = state.cards.find((c) => c.id === cardId);
-            const file = e.target.files?.[0];
-            if (!card || !file) return;
-            readFileAsDataUrl(file, (url) => {
-              const defs = getCardDefinitions(card);
-              const idx = Number(idxStr);
-              if (!defs[idx]) defs[idx] = { id: generateId('def'), text: '', image: '', audio: '' };
-              defs[idx].image = url;
-              card.definitions = defs;
-              renderTeacherStudio();
-            });
-          });
-        });
-        container.querySelectorAll('[data-bulk-clear-def-img]').forEach((btn) => {
-          btn.addEventListener('click', () => {
-            const [cardId, idxStr] = btn.getAttribute('data-bulk-clear-def-img').split(':');
-            const card = state.cards.find((c) => c.id === cardId);
-            if (!card) return;
-            const defs = getCardDefinitions(card);
-            if (defs[Number(idxStr)]) defs[Number(idxStr)].image = '';
-            card.definitions = defs;
-            renderTeacherStudio();
-          });
-        });
-        container.querySelectorAll('[data-bulk-def-rec]').forEach((btn) => {
-          btn.addEventListener('click', (e) => {
-            const [cardId, idxStr] = btn.getAttribute('data-bulk-def-rec').split(':');
-            const card = state.cards.find((c) => c.id === cardId);
-            if (!card) return;
-            toggleVoiceRecording(`bulk_def_${cardId}_${idxStr}`, e.currentTarget, (url) => {
-              const defs = getCardDefinitions(card);
-              const idx = Number(idxStr);
-              if (!defs[idx]) defs[idx] = { id: generateId('def'), text: '', image: '', audio: '' };
-              defs[idx].audio = url;
-              card.definitions = defs;
-              renderTeacherStudio();
-            });
-          });
-        });
-        container.querySelectorAll('[data-bulk-def-audio]').forEach((inp) => {
-          inp.addEventListener('change', (e) => {
-            const [cardId, idxStr] = inp.getAttribute('data-bulk-def-audio').split(':');
-            const card = state.cards.find((c) => c.id === cardId);
-            const file = e.target.files?.[0];
-            if (!card || !file) return;
-            readFileAsDataUrl(file, (url) => {
-              const defs = getCardDefinitions(card);
-              const idx = Number(idxStr);
-              if (!defs[idx]) defs[idx] = { id: generateId('def'), text: '', image: '', audio: '' };
-              defs[idx].audio = url;
-              card.definitions = defs;
-              renderTeacherStudio();
-            });
-          });
-        });
-        container.querySelectorAll('[data-bulk-clear-def-audio]').forEach((btn) => {
-          btn.addEventListener('click', () => {
-            const [cardId, idxStr] = btn.getAttribute('data-bulk-clear-def-audio').split(':');
-            const card = state.cards.find((c) => c.id === cardId);
-            if (!card) return;
-            const defs = getCardDefinitions(card);
-            if (defs[Number(idxStr)]) defs[Number(idxStr)].audio = '';
-            card.definitions = defs;
-            renderTeacherStudio();
-          });
-        });
-
-        container.querySelectorAll('[data-bulk-delete]').forEach((btn) => {
-          btn.addEventListener('click', () => {
-            const id = btn.getAttribute('data-bulk-delete');
-            state.cards = state.cards.filter((c) => c.id !== id);
-            renderTeacherStudio();
-          });
+        return state.cards.filter((card) => {
+          if (state.selectedDeckId !== 'ALL' && card.deckId !== state.selectedDeckId) {
+            return false;
+          }
+          if (state.selectedDeckId === 'ALL' && state.selectedTagFilter && !allowedDeckIds.has(card.deckId)) {
+            return false;
+          }
+          if (!query) return true;
+          const deck = getDeckById(card.deckId);
+          const deckName = deck ? deck.name.toLowerCase() : '';
+          const folderStr = deck ? getDeckFolders(deck).join(' ').toLowerCase() : '';
+          const frontMatch = String(card.front || '').toLowerCase().includes(query);
+          const defMatch = getCardDefinitions(card).some((d) => d.text.toLowerCase().includes(query));
+          return frontMatch || defMatch || deckName.includes(query) || folderStr.includes(query);
         });
       }
 
       function renderTeacherStudio() {
-        const swatchEl = document.getElementById('activeDeckColorSwatch');
         const titleEl = document.getElementById('activeDeckTitle');
         const countEl = document.getElementById('activeDeckCardCount');
         const descEl = document.getElementById('activeDeckDescription');
+        const swatchEl = document.getElementById('activeDeckColorSwatch');
         const tagsRow = document.getElementById('activeDeckTagsRow');
         const editDeckBtn = document.getElementById('editActiveDeckBtn');
-
-        const bulkToolbar = document.getElementById('bulkActionToolbar');
-        const bulkContainer = document.getElementById('bulkInlineEditorContainer');
-        const toggleBulkLabel = document.getElementById('toggleBulkSelectLabel');
         const gridEl = document.getElementById('studioCardsGrid');
         const emptyEl = document.getElementById('studioEmptyState');
+        const bulkToolbar = document.getElementById('bulkActionToolbar');
+        const bulkContainer = document.getElementById('bulkInlineEditorContainer');
+        const bulkLabel = document.getElementById('toggleBulkSelectLabel');
 
-        const activeDeck =
-          state.selectedDeckId !== 'ALL' && state.selectedDeckId !== 'SHARED'
-            ? getDeckById(state.selectedDeckId)
-            : null;
+        const isAllDecksRootView = state.selectedDeckId === 'ALL' && !state.selectedTagFilter && !state.searchQuery.trim();
+        const visibleCards = getVisibleStudioCards();
+        const activeDeck = state.selectedDeckId === 'ALL' ? null : getDeckById(state.selectedDeckId);
 
-        // Filter cards for current view
-        const filteredDecks = getFilteredDecksByTag();
-        const allowedDeckIds = new Set(filteredDecks.map((d) => d.id));
-        const q = state.searchQuery.trim().toLowerCase();
-
-        let visibleCards = state.cards.filter((c) => {
-          if (activeDeck) {
-            if (c.deckId !== activeDeck.id) return false;
-          } else {
-            if (!allowedDeckIds.has(c.deckId)) return false;
-          }
-          if (!q) return true;
-          const deck = getDeckById(c.deckId);
-          const defsText = getCardDefinitions(c)
-            .map((d) => d.text)
-            .join(' ')
-            .toLowerCase();
-          return (
-            String(c.front || '').toLowerCase().includes(q) ||
-            defsText.includes(q) ||
-            String(deck?.name || '').toLowerCase().includes(q)
-          );
-        });
-
-        // Update Header Banner
         if (activeDeck) {
+          if (titleEl) titleEl.textContent = activeDeck.name;
+          if (descEl) descEl.textContent = activeDeck.description || 'Manage flashcards, definitions, images, and audio in this deck.';
           if (swatchEl) {
             swatchEl.style.backgroundColor = activeDeck.color || '#029AD7';
-            swatchEl.textContent = activeDeck.name.charAt(0).toUpperCase();
+            swatchEl.textContent = activeDeck.name.slice(0, 1).toUpperCase();
           }
-          if (titleEl) titleEl.textContent = activeDeck.name;
-          if (descEl) descEl.textContent = activeDeck.description || 'Manage flashcards, folders, and collaborators for this deck.';
           if (editDeckBtn) editDeckBtn.classList.remove('hidden');
           if (tagsRow) {
             const folders = getDeckFolders(activeDeck);
-            tagsRow.innerHTML = folders
-              .map(
-                (f) =>
-                  `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#F1992C]/15 text-[#b56d14] border border-[#F1992C]/30">📁 ${escapeHtml(f)}</span>`
-              )
+            const collabs = Array.isArray(activeDeck.collaborators) ? activeDeck.collaborators : [];
+            const folderHtml = folders
+              .map((f) => `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#F1992C]/15 text-[#b56d14] border border-[#F1992C]/30">📁 ${escapeHtml(f)}</span>`)
               .join('');
+            const collabHtml = collabs.length > 0
+              ? `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-50 text-[#029AD7] border border-sky-200">👥 ${collabs.length} collaborator${collabs.length === 1 ? '' : 's'}</span>`
+              : '';
+            tagsRow.innerHTML = folderHtml + collabHtml;
           }
-        } else if (state.selectedDeckId === 'SHARED') {
-          if (swatchEl) {
-            swatchEl.style.backgroundColor = '#029AD7';
-            swatchEl.textContent = '👥';
-          }
-          if (titleEl) titleEl.textContent = 'Decks Shared With Me';
-          if (descEl) descEl.textContent = 'Decks where a co-teacher has invited you as a collaborator.';
-          if (editDeckBtn) editDeckBtn.classList.add('hidden');
-          if (tagsRow) tagsRow.innerHTML = '';
-        } else if (state.selectedTagFilter) {
-          if (swatchEl) {
-            swatchEl.style.backgroundColor = '#F1992C';
-            swatchEl.textContent = '📁';
-          }
-          if (titleEl) titleEl.textContent = `Folder: ${state.selectedTagFilter}`;
-          if (descEl) descEl.textContent = `Showing ${filteredDecks.length} deck(s) and ${visibleCards.length} card(s) inside this folder.`;
-          if (editDeckBtn) editDeckBtn.classList.add('hidden');
-          if (tagsRow) tagsRow.innerHTML = '';
         } else {
-          if (swatchEl) {
-            swatchEl.style.backgroundColor = '#029AD7';
-            swatchEl.textContent = '★';
+          if (titleEl) titleEl.textContent = state.selectedTagFilter ? `Folder: ${state.selectedTagFilter}` : 'All Decks & Folders';
+          if (descEl) {
+            descEl.textContent = isAllDecksRootView
+              ? 'Click a folder to open its decks, click any deck to expand its cards, or drag a deck onto a folder.'
+              : 'View flashcards in this folder, or drag cards onto a deck in the sidebar.';
           }
-          if (titleEl) titleEl.textContent = 'All Decks & Folders';
-          if (descEl) descEl.textContent = 'Click any folder to open its decks, drag decks into folders, or browse all cards below.';
+          if (swatchEl) {
+            swatchEl.style.backgroundColor = state.selectedTagFilter ? '#F1992C' : '#029AD7';
+            swatchEl.textContent = state.selectedTagFilter ? '📁' : '★';
+          }
           if (editDeckBtn) editDeckBtn.classList.add('hidden');
           if (tagsRow) tagsRow.innerHTML = '';
         }
 
         if (countEl) {
-          countEl.textContent = `${visibleCards.length} ${visibleCards.length === 1 ? 'card' : 'cards'}`;
+          countEl.textContent = isAllDecksRootView
+            ? `${state.decks.length} ${state.decks.length === 1 ? 'deck' : 'decks'} • ${visibleCards.length} ${visibleCards.length === 1 ? 'card' : 'cards'}`
+            : `${visibleCards.length} ${visibleCards.length === 1 ? 'card' : 'cards'}`;
         }
 
-        // Toggle Bulk Editor vs Card Grid
-        if (toggleBulkLabel) {
-          toggleBulkLabel.textContent = state.bulkSelectMode ? 'Exit Bulk Editor' : 'Bulk Edit All Cards';
+        // Bulk Edit Mode vs Card Grid Mode
+        if (bulkLabel) {
+          bulkLabel.textContent = state.bulkSelectMode ? 'Exit Bulk Editor' : 'Bulk Edit All Cards';
         }
         if (bulkToolbar) {
           bulkToolbar.classList.toggle('hidden', !state.bulkSelectMode);
@@ -2425,194 +1944,26 @@
         if (state.bulkSelectMode) {
           if (gridEl) gridEl.classList.add('hidden');
           if (emptyEl) emptyEl.classList.add('hidden');
-          const bulkScopeCards = activeDeck ? state.cards.filter((c) => c.deckId === activeDeck.id) : state.cards;
-          renderBulkSpreadsheetEditor(bulkScopeCards);
+          renderBulkInlineEditor(visibleCards);
           return;
         }
 
-        // Build Google Drive-style Folder & Deck Explorer for "All Decks & Folders"
-        let driveExplorerHtml = '';
-        if (!activeDeck && state.selectedDeckId === 'ALL' && !state.selectedTagFilter) {
-          const allFolders = getAllUniqueTags();
-          const uncategorizedDecks = state.decks.filter((d) => getDeckFolders(d).length === 0);
-
-          const renderDriveDeckTile = (deck) => {
-            const deckCards = state.cards.filter((c) => c.deckId === deck.id);
-            const cCount = deckCards.length;
-            const isDeckExpanded = state.expandedAllViewDeckIds.has(deck.id);
-
-            return `
-              <div draggable="true" data-drag-deck="${escapeHtml(deck.id)}" class="rounded-2xl bg-white border ${
-                isDeckExpanded ? 'border-[#029AD7] col-span-full shadow-sm' : 'border-slate-200/90 hover:border-[#029AD7] shadow-2xs'
-              } transition-all overflow-hidden">
-                <div data-open-deck-card="${escapeHtml(deck.id)}" class="group p-4 hover:bg-sky-50/40 cursor-pointer flex items-center justify-between gap-3">
-                  <div class="flex items-center gap-3 min-w-0">
-                    <div class="w-10 h-10 rounded-xl text-white flex items-center justify-center font-display font-extrabold text-sm shrink-0 shadow-2xs" style="background-color: ${escapeHtml(deck.color || '#029AD7')}">
-                      🗂️
-                    </div>
-                    <div class="min-w-0">
-                      <h4 class="font-display font-extrabold text-sm text-slate-900 truncate group-hover:text-[#029AD7] transition-colors">${escapeHtml(deck.name)}</h4>
-                      <p class="text-[11px] text-slate-500 truncate">${cCount} ${cCount === 1 ? 'card' : 'cards'}${deck.description ? ` • ${escapeHtml(deck.description)}` : ''}</p>
-                    </div>
-                  </div>
-                  <div class="flex items-center gap-2 shrink-0">
-                    <button type="button" data-toggle-inline-deck="${escapeHtml(deck.id)}" class="px-2.5 py-1 rounded-lg bg-stone-100 hover:bg-sky-100 text-[11px] font-bold text-slate-700 hover:text-[#029AD7]">
-                      ${isDeckExpanded ? 'Hide Cards ▴' : 'Preview Cards ▾'}
-                    </button>
-                    <span class="text-xs font-bold text-[#029AD7]">Open →</span>
-                  </div>
-                </div>
-                ${
-                  isDeckExpanded
-                    ? `<div class="p-4 bg-stone-50/80 border-t border-slate-100 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
-                        ${
-                          deckCards.length > 0
-                            ? deckCards
-                                .map((c) => {
-                                  const defs = getCardDefinitions(c);
-                                  return `
-                                    <div class="p-3.5 rounded-2xl bg-white border border-slate-200/90 flex flex-col justify-between gap-2">
-                                      <div class="flex items-start justify-between gap-2">
-                                        <span class="font-display font-extrabold text-sm text-slate-900">${escapeHtml(c.front || '(Media Prompt)')}</span>
-                                        <button type="button" data-edit-card="${escapeHtml(c.id)}" class="text-xs font-bold text-[#029AD7] hover:underline shrink-0">Edit</button>
-                                      </div>
-                                      <p class="text-xs text-slate-600 line-clamp-2">${escapeHtml(defs.map((d) => d.text).filter(Boolean).join(' • ') || '(Visual/Audio Definition)')}</p>
-                                    </div>
-                                  `;
-                                })
-                                .join('')
-                            : '<p class="text-xs text-slate-400 col-span-full">No cards in this deck yet.</p>'
-                        }
-                      </div>`
-                    : ''
-                }
-              </div>
-            `;
-          };
-
-          if (allFolders.length > 0 || uncategorizedDecks.length > 0) {
-            const foldersSectionHtml = allFolders
-              .map((folderName) => {
-                const folderDecks = state.decks.filter((d) =>
-                  getDeckFolders(d).some((f) => f.toLowerCase() === folderName.toLowerCase())
-                );
-                const folderCardCount = state.cards.filter((c) =>
-                  folderDecks.some((d) => d.id === c.deckId)
-                ).length;
-                const isExpanded = state.expandedAllViewFolderNames.has(folderName);
-
-                return `
-                  <div data-drop-folder="${escapeHtml(folderName)}" class="rounded-3xl bg-white border-2 ${
-                    isExpanded ? 'border-[#F1992C] shadow-sm' : 'border-slate-200/90 hover:border-[#F1992C]/70 shadow-2xs'
-                  } transition-all overflow-hidden">
-                    <div data-toggle-drive-folder="${escapeHtml(folderName)}" class="p-4 sm:p-5 flex items-center justify-between gap-3 cursor-pointer select-none bg-gradient-to-r from-[#F1992C]/10 via-amber-50/40 to-white">
-                      <div class="flex items-center gap-3 min-w-0">
-                        <div class="w-11 h-11 rounded-2xl bg-[#F1992C] text-white flex items-center justify-center text-xl shadow-2xs shrink-0">
-                          ${isExpanded ? '📂' : '📁'}
-                        </div>
-                        <div class="min-w-0">
-                          <div class="flex items-center gap-2 flex-wrap">
-                            <h3 class="font-display font-extrabold text-base text-slate-900 truncate">${escapeHtml(folderName)}</h3>
-                            <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-900">${folderDecks.length} ${folderDecks.length === 1 ? 'deck' : 'decks'}</span>
-                            <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-white border border-slate-200 text-slate-600">${folderCardCount} cards</span>
-                          </div>
-                          <p class="text-[11px] text-slate-500 mt-0.5">Click to ${isExpanded ? 'collapse' : 'open'} folder or drag a deck here</p>
-                        </div>
-                      </div>
-                      <div class="flex items-center gap-2 shrink-0">
-                        <button type="button" data-filter-drive-folder="${escapeHtml(folderName)}" class="px-3 py-1.5 rounded-xl bg-white hover:bg-amber-100/70 border border-amber-200 text-xs font-bold text-[#b56d14]">
-                          Focus Folder
-                        </button>
-                        <span class="text-slate-400 font-bold text-sm px-1">${isExpanded ? '▾' : '▸'}</span>
-                      </div>
-                    </div>
-                    ${
-                      isExpanded
-                        ? `<div class="p-4 bg-stone-50/70 border-t border-slate-100 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
-                            ${
-                              folderDecks.length > 0
-                                ? folderDecks.map(renderDriveDeckTile).join('')
-                                : '<p class="text-xs text-slate-400 col-span-full py-2">No decks inside this folder yet.</p>'
-                            }
-                          </div>`
-                        : ''
-                    }
-                  </div>
-                `;
-              })
-              .join('');
-
-            const uncategorizedSectionHtml =
-              uncategorizedDecks.length > 0
-                ? `
-                  <div class="space-y-3">
-                    <div class="flex items-center justify-between">
-                      <span class="text-xs font-extrabold uppercase tracking-wider text-slate-500">Decks Not in a Folder (${uncategorizedDecks.length})</span>
-                      <span class="text-[11px] text-slate-400">Drag any deck onto a folder above to organize it</span>
-                    </div>
-                    <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
-                      ${uncategorizedDecks.map(renderDriveDeckTile).join('')}
-                    </div>
-                  </div>
-                `
-                : '';
-
-            driveExplorerHtml = `
-              <div class="col-span-full space-y-5 pb-4 border-b border-slate-200/80">
-                ${
-                  allFolders.length > 0
-                    ? `<div class="space-y-3">
-                        <div class="flex items-center justify-between">
-                          <span class="text-xs font-extrabold uppercase tracking-wider text-[#b56d14]">Folders (${allFolders.length})</span>
-                          <span class="text-[11px] text-slate-400">Google Drive-style folder organization</span>
-                        </div>
-                        <div class="space-y-3">${foldersSectionHtml}</div>
-                      </div>`
-                    : ''
-                }
-                ${uncategorizedSectionHtml}
-              </div>
-              ${
-                visibleCards.length > 0
-                  ? `<div class="col-span-full pt-1 flex items-center justify-between">
-                      <span class="text-xs font-extrabold uppercase tracking-wider text-slate-500">All Flashcards (${visibleCards.length})</span>
-                    </div>`
-                  : ''
-              }
-            `;
+        if (isAllDecksRootView) {
+          if (state.decks.length === 0 && visibleCards.length === 0) {
+            if (gridEl) gridEl.classList.add('hidden');
+            if (emptyEl) emptyEl.classList.remove('hidden');
+            return;
           }
-        }
-
-        // Show Folder Decks header cards if inside a focused folder or Shared With Me view
-        let deckCardsHtml = '';
-        if (!activeDeck && (state.selectedTagFilter || state.selectedDeckId === 'SHARED') && filteredDecks.length > 0) {
-          deckCardsHtml = filteredDecks
-            .map((deck) => {
-              const cCount = state.cards.filter((c) => c.deckId === deck.id).length;
-              return `
-                <div data-open-deck-card="${escapeHtml(deck.id)}" class="rounded-3xl bg-gradient-to-br from-white to-stone-50 border-2 border-slate-200/90 hover:border-[#029AD7] p-5 shadow-2xs cursor-pointer transition-all flex flex-col justify-between gap-3">
-                  <div class="flex items-center justify-between gap-2">
-                    <span class="px-3 py-1 rounded-full text-[11px] font-extrabold text-white" style="background-color: ${escapeHtml(deck.color || '#029AD7')}">
-                      🗂️ Deck
-                    </span>
-                    <span class="text-xs font-bold text-slate-500">${cCount} cards</span>
-                  </div>
-                  <div>
-                    <h3 class="font-display font-extrabold text-lg text-slate-900">${escapeHtml(deck.name)}</h3>
-                    ${deck.description ? `<p class="text-xs text-slate-500 mt-1 line-clamp-2">${escapeHtml(deck.description)}</p>` : ''}
-                  </div>
-                  <div class="text-xs font-bold text-[#029AD7]">Open Deck →</div>
-                </div>
-              `;
-            })
-            .join('');
-        }
-
-        if (visibleCards.length === 0 && !deckCardsHtml && !driveExplorerHtml) {
+          if (emptyEl) emptyEl.classList.add('hidden');
           if (gridEl) {
-            gridEl.innerHTML = '';
-            gridEl.classList.add('hidden');
+            gridEl.classList.remove('hidden');
+            renderGoogleDriveAllView(gridEl);
           }
+          return;
+        }
+
+        if (visibleCards.length === 0) {
+          if (gridEl) gridEl.classList.add('hidden');
           if (emptyEl) emptyEl.classList.remove('hidden');
           return;
         }
@@ -2620,216 +1971,899 @@
         if (emptyEl) emptyEl.classList.add('hidden');
         if (gridEl) {
           gridEl.classList.remove('hidden');
-          const cardsHtml = visibleCards
-            .map((card) => {
-              const deck = getDeckById(card.deckId);
-              const defs = getCardDefinitions(card);
-              const deckColor = deck?.color || '#029AD7';
-              const deckName = deck?.name || 'Unassigned';
+          gridEl.className = 'grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5';
+          gridEl.innerHTML = visibleCards
+            .map((card) => renderStudioCardHtml(card, false))
+            .join('');
+          bindStudioCardEvents(gridEl);
+        }
+      }
+
+      function renderStudioCardHtml(card, compact = false) {
+        const deck = getDeckById(card.deckId);
+        const deckColor = deck?.color || '#029AD7';
+        const deckName = deck?.name || 'Unassigned Deck';
+        const defs = getCardDefinitions(card);
+        const hasAudio = Boolean(card.frontAudio || defs.some((d) => d.audio));
+        const hasImage = Boolean(card.frontImage || defs.some((d) => d.image));
+
+        return `
+          <article
+            data-card-id="${escapeHtml(card.id)}"
+            draggable="true"
+            class="bg-white rounded-3xl border border-slate-200/90 hover:border-[#029AD7]/60 shadow-2xs hover:shadow-md transition-all ${compact ? 'p-4' : 'p-5'} flex flex-col justify-between gap-3 group"
+          >
+            <div class="space-y-2.5">
+              <!-- Top Deck Pill & Quick Actions -->
+              <div class="flex items-center justify-between gap-2">
+                ${
+                  compact
+                    ? `<span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">Flashcard</span>`
+                    : `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold text-white truncate max-w-[180px]" style="background-color: ${escapeHtml(deckColor)}">${escapeHtml(deckName)}</span>`
+                }
+                <div class="flex items-center gap-1 ml-auto">
+                  ${hasImage ? '<span title="Includes image" class="text-xs px-1.5 py-0.5 rounded bg-sky-50 text-[#029AD7]">🖼️</span>' : ''}
+                  ${hasAudio ? '<span title="Includes audio" class="text-xs px-1.5 py-0.5 rounded bg-amber-50 text-[#F1992C]">🔊</span>' : ''}
+                  <button type="button" data-edit-card="${escapeHtml(card.id)}" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-[#029AD7] text-slate-700 hover:text-white font-bold text-xs transition-colors">
+                    Edit
+                  </button>
+                  <button type="button" data-delete-card="${escapeHtml(card.id)}" class="p-1.5 rounded-lg text-slate-400 hover:text-[#EB5E25] hover:bg-rose-50 transition-colors" title="Delete card">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                    </svg>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Front Term & Optional Image -->
+              <div class="pt-0.5">
+                <h3 class="font-display font-extrabold ${compact ? 'text-base' : 'text-lg'} text-slate-900 leading-snug">${escapeHtml(card.front || '(Untitled Term)')}</h3>
+                ${
+                  card.frontImage
+                    ? `<img src="${escapeHtml(card.frontImage)}" alt="${escapeHtml(card.front)}" class="mt-2 max-h-24 rounded-xl object-contain border border-slate-100" />`
+                    : ''
+                }
+              </div>
+
+              <!-- Definitions List -->
+              <div class="space-y-1.5 pt-2 border-t border-slate-100">
+                ${
+                  defs.length > 0
+                    ? defs
+                        .map(
+                          (def, i) => `
+                          <div class="text-xs text-slate-700 bg-stone-50/90 rounded-xl p-2 border border-slate-200/60 space-y-1">
+                            <div class="flex items-start justify-between gap-2">
+                              <div>
+                                <span class="font-extrabold text-[#F1992C] mr-1">${defs.length > 1 ? `${i + 1}.` : 'Def:'}</span>
+                                <span>${escapeHtml(def.text || '(Image/Audio definition)')}</span>
+                              </div>
+                              ${
+                                def.audio
+                                  ? `<button type="button" data-card-def-audio="${escapeHtml(def.audio)}" class="px-2 py-0.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold text-[11px] shrink-0" title="Play definition audio">🔊</button>`
+                                  : ''
+                              }
+                            </div>
+                            ${
+                              def.image
+                                ? `<img src="${escapeHtml(def.image)}" alt="Definition visual" class="max-h-16 rounded-lg object-contain border border-slate-200/70" />`
+                                : ''
+                            }
+                          </div>
+                        `
+                        )
+                        .join('')
+                    : '<p class="text-xs italic text-slate-400">No definitions added yet.</p>'
+                }
+              </div>
+            </div>
+          </article>
+        `;
+      }
+
+      function bindStudioCardEvents(containerEl) {
+        containerEl.querySelectorAll('[data-card-def-audio]').forEach((btn) => {
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            new Audio(btn.getAttribute('data-card-def-audio')).play().catch(() => {});
+          });
+        });
+        containerEl.querySelectorAll('[data-edit-card]').forEach((btn) => {
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            openWysiwygModal(btn.getAttribute('data-edit-card'));
+          });
+        });
+        containerEl.querySelectorAll('[data-delete-card]').forEach((btn) => {
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const id = btn.getAttribute('data-delete-card');
+            state.cards = state.cards.filter((c) => c.id !== id);
+            saveWorkspaceToCloud();
+            renderAll();
+            showToast('Flashcard deleted');
+          });
+        });
+        containerEl.querySelectorAll('[data-card-id]').forEach((cardEl) => {
+          cardEl.addEventListener('dragstart', (e) => {
+            e.stopPropagation();
+            state.draggedCardId = cardEl.getAttribute('data-card-id');
+          });
+          cardEl.addEventListener('dragend', () => {
+            state.draggedCardId = null;
+          });
+        });
+      }
+
+      function renderDriveDeckItemHtml(deck, contextKey = 'root') {
+        const deckCards = state.cards.filter((c) => c.deckId === deck.id);
+        const expandKey = `${contextKey}::${deck.id}`;
+        const isExpanded = state.expandedAllViewDeckIds.has(expandKey);
+        const collabs = Array.isArray(deck.collaborators) ? deck.collaborators : [];
+        const isSharedWithMe = Boolean(deck.sharedOwnerUid);
+
+        return `
+          <div class="rounded-2xl border ${isExpanded ? 'border-[#029AD7] bg-sky-50/30 shadow-xs' : 'border-slate-200/90 bg-white hover:border-[#029AD7]/60'} transition-all overflow-hidden">
+            <!-- Clickable Deck Header Row -->
+            <div
+              data-drive-deck-toggle="${escapeHtml(expandKey)}"
+              data-drive-deck-id="${escapeHtml(deck.id)}"
+              draggable="true"
+              class="p-3.5 sm:p-4 flex items-center justify-between gap-3 cursor-pointer select-none hover:bg-stone-50/70 transition-colors"
+            >
+              <div class="flex items-center gap-3 min-w-0 flex-1">
+                <span class="w-6 h-6 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center text-xs font-extrabold shrink-0 transition-transform ${isExpanded ? 'rotate-90 bg-[#029AD7] text-white' : ''}">
+                  ▶
+                </span>
+                <div class="w-9 h-9 rounded-xl text-white flex items-center justify-center font-display font-extrabold text-sm shadow-2xs shrink-0" style="background-color: ${escapeHtml(deck.color || '#029AD7')}">
+                  🗂️
+                </div>
+                <div class="min-w-0 flex-1">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <h4 class="font-display font-extrabold text-sm sm:text-base text-slate-900 truncate">${escapeHtml(deck.name)}</h4>
+                    <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600">${deckCards.length} ${deckCards.length === 1 ? 'card' : 'cards'}</span>
+                    ${isSharedWithMe ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-100 text-[#029AD7]">Shared</span>' : collabs.length > 0 ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-50 text-[#029AD7]">👥 ${collabs.length}</span>` : ''}
+                  </div>
+                  ${deck.description ? `<p class="text-xs text-[#958E8C] truncate mt-0.5">${escapeHtml(deck.description)}</p>` : ''}
+                </div>
+              </div>
+
+              <!-- Quick Deck Actions -->
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  data-drive-add-card="${escapeHtml(deck.id)}"
+                  class="px-2.5 py-1.5 rounded-xl bg-[#029AD7]/10 hover:bg-[#029AD7] text-[#029AD7] hover:text-white font-bold text-xs transition-colors"
+                  title="Add flashcard to this deck"
+                >
+                  + Card
+                </button>
+                <button
+                  type="button"
+                  data-drive-edit-deck="${escapeHtml(deck.id)}"
+                  class="p-1.5 rounded-xl text-slate-400 hover:text-[#029AD7] hover:bg-slate-100 transition-colors"
+                  title="Edit deck name, folder & collaborators"
+                >
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            <!-- Expanded Cards Inside Deck -->
+            ${
+              isExpanded
+                ? `<div class="p-4 pt-3 border-t border-slate-200/80 bg-stone-50/70">
+                    ${
+                      deckCards.length > 0
+                        ? `<div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
+                            ${deckCards.map((c) => renderStudioCardHtml(c, true)).join('')}
+                          </div>`
+                        : `<div class="py-6 text-center space-y-2">
+                            <p class="text-xs text-slate-500">This deck doesn't have any flashcards yet.</p>
+                            <button type="button" data-drive-add-card="${escapeHtml(deck.id)}" class="px-3.5 py-1.5 rounded-xl bg-[#029AD7] hover:bg-[#0284BA] text-white font-bold text-xs shadow-2xs">
+                              + Add First Flashcard
+                            </button>
+                          </div>`
+                    }
+                  </div>`
+                : ''
+            }
+          </div>
+        `;
+      }
+
+      function renderGoogleDriveAllView(gridEl) {
+        gridEl.className = 'space-y-6';
+        const folders = getAllUniqueTags();
+        const unfolderedDecks = state.decks.filter((d) => getDeckFolders(d).length === 0);
+
+        let html = '';
+
+        // 1. Folders Section (Google Drive Style Folder Tiles + Expandable Contents)
+        if (folders.length > 0) {
+          const folderTilesHtml = folders
+            .map((folderName) => {
+              const folderDecks = state.decks.filter((d) =>
+                getDeckFolders(d).some((f) => f.toLowerCase() === folderName.toLowerCase())
+              );
+              const folderDeckIds = new Set(folderDecks.map((d) => d.id));
+              const cardCount = state.cards.filter((c) => folderDeckIds.has(c.deckId)).length;
+              const isOpen = state.expandedAllViewFolderNames.has(folderName);
 
               return `
-                <article class="bg-white rounded-3xl border border-slate-200/90 hover:border-slate-300 shadow-2xs p-5 flex flex-col justify-between gap-4 transition-all">
-                  <div class="space-y-3">
-                    <div class="flex items-center justify-between gap-2">
-                      <span class="px-2.5 py-1 rounded-full text-[11px] font-extrabold text-white truncate max-w-[65%]" style="background-color: ${escapeHtml(deckColor)}">
-                        ${escapeHtml(deckName)}
-                      </span>
-                      <div class="flex items-center gap-1">
-                        ${
-                          card.frontAudio
-                            ? `<button type="button" data-card-audio="${escapeHtml(card.frontAudio)}" class="p-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-[#029AD7]" title="Play audio">🔊</button>`
-                            : ''
-                        }
-                        <button type="button" data-edit-card="${escapeHtml(card.id)}" class="p-1.5 rounded-xl text-slate-400 hover:text-[#029AD7] hover:bg-sky-50" title="Edit flashcard">
-                          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                          </svg>
-                        </button>
-                        <button type="button" data-delete-card="${escapeHtml(card.id)}" class="p-1.5 rounded-xl text-slate-400 hover:text-[#EB5E25] hover:bg-rose-50" title="Delete flashcard">
-                          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                          </svg>
-                        </button>
-                      </div>
+                <div
+                  data-drive-folder-tile="${escapeHtml(folderName)}"
+                  class="group rounded-2xl border-2 ${
+                    isOpen
+                      ? 'bg-amber-50/90 border-[#F1992C] shadow-xs'
+                      : 'bg-white hover:bg-amber-50/40 border-slate-200/90 hover:border-[#F1992C]/70'
+                  } p-4 flex items-center justify-between gap-3 cursor-pointer select-none transition-all"
+                >
+                  <div class="flex items-center gap-3 min-w-0">
+                    <div class="w-11 h-11 rounded-2xl ${
+                      isOpen ? 'bg-[#F1992C] text-white' : 'bg-[#F1992C]/15 text-[#F1992C]'
+                    } flex items-center justify-center text-xl shrink-0 transition-colors">
+                      ${isOpen ? '📂' : '📁'}
                     </div>
-
-                    ${
-                      card.frontImage
-                        ? `<img src="${escapeHtml(card.frontImage)}" alt="${escapeHtml(card.front)}" class="max-h-32 w-full rounded-2xl object-contain bg-stone-50 p-2" />`
-                        : ''
-                    }
-
-                    <h3 class="font-display font-extrabold text-lg text-slate-900 break-words">
-                      ${escapeHtml(card.front || '(Image / Audio Prompt)')}
-                    </h3>
-
-                    <div class="space-y-1.5 pt-2 border-t border-slate-100">
-                      ${
-                        defs.length > 0
-                          ? defs
-                              .map(
-                                (def, idx) => `
-                                <div class="text-xs text-slate-600 leading-relaxed flex items-start gap-1.5">
-                                  ${defs.length > 1 ? `<span class="px-1.5 py-0.2 rounded bg-amber-100 text-amber-900 font-extrabold text-[10px] shrink-0">${idx + 1}</span>` : ''}
-                                  <span class="break-words">${escapeHtml(def.text || '(Media definition)')}</span>
-                                </div>
-                              `
-                              )
-                              .join('')
-                          : `<p class="text-xs italic text-slate-400">No definitions added yet</p>`
-                      }
+                    <div class="min-w-0">
+                      <h4 class="font-display font-extrabold text-sm text-slate-900 truncate">${escapeHtml(folderName)}</h4>
+                      <p class="text-[11px] font-semibold text-[#958E8C]">
+                        ${folderDecks.length} ${folderDecks.length === 1 ? 'deck' : 'decks'} • ${cardCount} ${cardCount === 1 ? 'card' : 'cards'}
+                      </p>
                     </div>
                   </div>
-                </article>
+                  <span class="text-xs font-extrabold px-2 py-1 rounded-lg ${
+                    isOpen ? 'bg-[#F1992C] text-white' : 'bg-slate-100 text-slate-500 group-hover:text-slate-800'
+                  } shrink-0">
+                    ${isOpen ? 'Open' : '▸'}
+                  </span>
+                </div>
               `;
             })
             .join('');
 
-          gridEl.innerHTML = driveExplorerHtml + deckCardsHtml + cardsHtml;
+          const openFoldersPanelsHtml = folders
+            .filter((folderName) => state.expandedAllViewFolderNames.has(folderName))
+            .map((folderName) => {
+              const folderDecks = state.decks.filter((d) =>
+                getDeckFolders(d).some((f) => f.toLowerCase() === folderName.toLowerCase())
+              );
+              return `
+                <div class="rounded-3xl bg-amber-50/40 border-2 border-[#F1992C]/40 p-4 sm:p-5 space-y-3">
+                  <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2">
+                      <span class="text-lg">📂</span>
+                      <h4 class="font-display font-extrabold text-base text-slate-900">${escapeHtml(folderName)}</h4>
+                      <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#F1992C]/15 text-[#b56d14]">${folderDecks.length} ${folderDecks.length === 1 ? 'deck' : 'decks'}</span>
+                    </div>
+                    <button type="button" data-close-drive-folder="${escapeHtml(folderName)}" class="px-2.5 py-1 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 text-xs font-bold text-slate-600">
+                      Close Folder ✕
+                    </button>
+                  </div>
+                  <div class="space-y-2.5">
+                    ${
+                      folderDecks.length > 0
+                        ? folderDecks.map((d) => renderDriveDeckItemHtml(d, `folder:${folderName}`)).join('')
+                        : `<p class="text-xs text-slate-500 py-3 text-center">No decks in this folder yet.</p>`
+                    }
+                  </div>
+                </div>
+              `;
+            })
+            .join('');
 
-          // Bind Google Drive-style folder accordion, focus button, and drag-and-drop
-          gridEl.querySelectorAll('[data-toggle-drive-folder]').forEach((el) => {
-            el.addEventListener('click', (e) => {
-              if (e.target.closest('[data-filter-drive-folder]')) return;
-              const folderName = el.getAttribute('data-toggle-drive-folder');
-              if (state.expandedAllViewFolderNames.has(folderName)) {
-                state.expandedAllViewFolderNames.delete(folderName);
-              } else {
-                state.expandedAllViewFolderNames.add(folderName);
-              }
-              renderTeacherStudio();
-            });
+          html += `
+            <div class="space-y-3">
+              <div class="flex items-center justify-between">
+                <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-500">Folders</h3>
+                <span class="text-[11px] text-[#958E8C]">Click a folder to open • Drag any deck onto a folder to organize</span>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5">
+                ${folderTilesHtml}
+              </div>
+              ${openFoldersPanelsHtml ? `<div class="space-y-4 pt-1">${openFoldersPanelsHtml}</div>` : ''}
+            </div>
+          `;
+        }
+
+        // 2. Standalone Decks (Decks without a corresponding folder)
+        html += `
+          <div class="space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-500">
+                ${folders.length > 0 ? 'Decks (Not in a Folder)' : 'Decks'}
+              </h3>
+              <span class="text-[11px] text-[#958E8C]">Click any deck to expand its cards</span>
+            </div>
+            ${
+              unfolderedDecks.length > 0
+                ? `<div class="space-y-2.5">
+                    ${unfolderedDecks.map((d) => renderDriveDeckItemHtml(d, 'unfoldered')).join('')}
+                  </div>`
+                : `<div class="bg-white rounded-2xl border border-dashed border-slate-200 p-6 text-center text-xs text-slate-400">
+                    ${folders.length > 0 ? 'All of your decks are organized inside folders above.' : 'No decks created yet. Click "+ Create Deck" to get started.'}
+                  </div>`
+            }
+          </div>
+        `;
+
+        gridEl.innerHTML = html;
+
+        // Bind Folder Click & Drag-and-Drop Events
+        gridEl.querySelectorAll('[data-drive-folder-tile]').forEach((tile) => {
+          const folderName = tile.getAttribute('data-drive-folder-tile');
+          tile.addEventListener('click', () => {
+            if (state.expandedAllViewFolderNames.has(folderName)) {
+              state.expandedAllViewFolderNames.delete(folderName);
+            } else {
+              state.expandedAllViewFolderNames.add(folderName);
+            }
+            renderTeacherStudio();
           });
 
-          gridEl.querySelectorAll('[data-filter-drive-folder]').forEach((btn) => {
-            btn.addEventListener('click', (e) => {
-              e.stopPropagation();
-              state.selectedTagFilter = btn.getAttribute('data-filter-drive-folder') || '';
-              renderAll();
-            });
-          });
-
-          gridEl.querySelectorAll('[data-drag-deck]').forEach((el) => {
-            el.addEventListener('dragstart', () => {
-              state.draggedDeckId = el.getAttribute('data-drag-deck');
-            });
-            el.addEventListener('dragend', () => {
-              state.draggedDeckId = null;
-            });
-          });
-
-          gridEl.querySelectorAll('[data-drop-folder]').forEach((folderEl) => {
-            folderEl.addEventListener('dragover', (e) => {
-              if (!state.draggedDeckId) return;
+          tile.addEventListener('dragover', (e) => {
+            if (state.draggedDeckId) {
               e.preventDefault();
-              folderEl.classList.add('ring-2', 'ring-[#F1992C]');
-            });
-            folderEl.addEventListener('dragleave', () => {
-              folderEl.classList.remove('ring-2', 'ring-[#F1992C]');
-            });
-            folderEl.addEventListener('drop', (e) => {
-              e.preventDefault();
-              folderEl.classList.remove('ring-2', 'ring-[#F1992C]');
-              const targetFolder = folderEl.getAttribute('data-drop-folder');
-              const deck = state.draggedDeckId ? getDeckById(state.draggedDeckId) : null;
-              if (deck && targetFolder) {
+              tile.classList.add('ring-2', 'ring-[#F1992C]');
+            }
+          });
+          tile.addEventListener('dragleave', () => {
+            tile.classList.remove('ring-2', 'ring-[#F1992C]');
+          });
+          tile.addEventListener('drop', (e) => {
+            e.preventDefault();
+            tile.classList.remove('ring-2', 'ring-[#F1992C]');
+            if (state.draggedDeckId && folderName) {
+              const deck = getDeckById(state.draggedDeckId);
+              if (deck) {
                 const existing = getDeckFolders(deck);
-                if (!existing.some((f) => f.toLowerCase() === targetFolder.toLowerCase())) {
-                  deck.folders = [...existing, targetFolder];
-                  state.expandedAllViewFolderNames.add(targetFolder);
+                if (!existing.some((f) => f.toLowerCase() === folderName.toLowerCase())) {
+                  deck.folders = [...existing, folderName];
+                  state.expandedAllViewFolderNames.add(folderName);
                   saveWorkspaceToCloud();
                   renderAll();
-                  showToast(`Moved "${deck.name}" into folder "${targetFolder}"`);
+                  showToast(`Moved "${deck.name}" into folder "${folderName}"`);
                 }
               }
               state.draggedDeckId = null;
-            });
+            }
+          });
+        });
+
+        gridEl.querySelectorAll('[data-close-drive-folder]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.expandedAllViewFolderNames.delete(btn.getAttribute('data-close-drive-folder'));
+            renderTeacherStudio();
+          });
+        });
+
+        // Bind Deck Expand/Collapse, Quick Add Card, Edit Deck & Drag Events
+        gridEl.querySelectorAll('[data-drive-deck-toggle]').forEach((row) => {
+          const expandKey = row.getAttribute('data-drive-deck-toggle');
+          const deckId = row.getAttribute('data-drive-deck-id');
+          row.addEventListener('click', (e) => {
+            if (e.target.closest('button')) return;
+            if (state.expandedAllViewDeckIds.has(expandKey)) {
+              state.expandedAllViewDeckIds.delete(expandKey);
+            } else {
+              state.expandedAllViewDeckIds.add(expandKey);
+            }
+            renderTeacherStudio();
           });
 
-          gridEl.querySelectorAll('[data-open-deck-card]').forEach((el) => {
-            el.addEventListener('click', (e) => {
-              if (e.target.closest('[data-toggle-inline-deck]')) return;
-              state.selectedDeckId = el.getAttribute('data-open-deck-card');
-              renderAll();
+          row.addEventListener('dragstart', () => {
+            state.draggedDeckId = deckId;
+          });
+          row.addEventListener('dragend', () => {
+            state.draggedDeckId = null;
+          });
+
+          // Allow dropping a flashcard onto any deck row to move it
+          row.addEventListener('dragover', (e) => {
+            if (state.draggedCardId) {
+              e.preventDefault();
+              row.classList.add('ring-2', 'ring-[#029AD7]');
+            }
+          });
+          row.addEventListener('dragleave', () => {
+            row.classList.remove('ring-2', 'ring-[#029AD7]');
+          });
+          row.addEventListener('drop', (e) => {
+            e.preventDefault();
+            row.classList.remove('ring-2', 'ring-[#029AD7]');
+            if (state.draggedCardId && deckId) {
+              const card = state.cards.find((c) => c.id === state.draggedCardId);
+              if (card && card.deckId !== deckId) {
+                card.deckId = deckId;
+                state.draggedCardId = null;
+                saveWorkspaceToCloud();
+                renderAll();
+                showToast('Moved flashcard to deck');
+              }
+            }
+          });
+        });
+
+        gridEl.querySelectorAll('[data-drive-add-card]').forEach((btn) => {
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const deckId = btn.getAttribute('data-drive-add-card');
+            state.selectedDeckId = deckId;
+            openWysiwygModal(null);
+            state.selectedDeckId = 'ALL';
+          });
+        });
+
+        gridEl.querySelectorAll('[data-drive-edit-deck]').forEach((btn) => {
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            openDeckModal(btn.getAttribute('data-drive-edit-deck'));
+          });
+        });
+
+        // Bind Card events inside any expanded decks
+        bindStudioCardEvents(gridEl);
+      }
+
+      function getMicrophoneErrorMessage(err) {
+        const name = err?.name || '';
+        const msg = String(err?.message || '').toLowerCase();
+        const inIframe = window.self !== window.top;
+
+        if (!window.isSecureContext) {
+          return 'Microphone requires a secure (HTTPS) connection.';
+        }
+        if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+          return 'No microphone detected. Check that a mic is plugged in, or use Upload Audio.';
+        }
+        if (inIframe && (name === 'NotAllowedError' || name === 'SecurityError' || msg.includes('policy') || msg.includes('denied'))) {
+          return 'This embedded preview window blocks microphone access. Open the site directly in its own browser tab (or use Upload Audio).';
+        }
+        if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
+          return 'Microphone blocked by browser. Click the lock/tune icon in your address bar to allow Microphone access.';
+        }
+        return 'Microphone unavailable in this window — try opening in a full browser tab or use Upload Audio.';
+      }
+
+      function toggleVoiceRecording(targetKey, triggerBtn, onAudioReady) {
+        if (activeRecorder && activeRecorder.state === 'recording') {
+          const prevTarget = activeRecordingTarget;
+          activeRecorder.stop();
+          if (prevTarget === targetKey) return;
+        }
+
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          showToast(getMicrophoneErrorMessage({ name: 'SecurityError' }));
+          return;
+        }
+
+        navigator.mediaDevices
+          .getUserMedia({ audio: true })
+          .then((stream) => {
+            const chunks = [];
+            activeRecorder = new MediaRecorder(stream);
+            activeRecordingTarget = targetKey;
+            if (triggerBtn) {
+              triggerBtn.dataset.originalText = triggerBtn.textContent;
+              triggerBtn.textContent = '⏹ Stop';
+              triggerBtn.classList.add('bg-rose-100', 'text-[#EB5E25]', 'border-rose-300');
+            }
+            activeRecorder.ondataavailable = (ev) => {
+              if (ev.data.size > 0) chunks.push(ev.data);
+            };
+            activeRecorder.onstop = () => {
+              stream.getTracks().forEach((t) => t.stop());
+              activeRecorder = null;
+              activeRecordingTarget = null;
+              if (triggerBtn) {
+                triggerBtn.textContent = triggerBtn.dataset.originalText || '🎙️ Record';
+                triggerBtn.classList.remove('bg-rose-100', 'text-[#EB5E25]', 'border-rose-300');
+              }
+              const blob = new Blob(chunks, { type: 'audio/webm' });
+              readFileAsDataUrl(blob, (url) => {
+                onAudioReady(url);
+                showToast('Voice recording saved');
+              });
+            };
+            activeRecorder.start();
+          })
+          .catch((err) => {
+            showToast(getMicrophoneErrorMessage(err));
+          });
+      }
+
+      function renderBulkInlineEditor(cards) {
+        const container = document.getElementById('bulkInlineEditorContainer');
+        if (!container) return;
+
+        if (cards.length === 0) {
+          container.innerHTML = `<div class="bg-white rounded-2xl border border-slate-200 p-8 text-center text-xs text-slate-500">No cards in this view. Click "+ Add Card" above to start creating rows.</div>`;
+          return;
+        }
+
+        container.innerHTML = cards
+          .map((card, idx) => {
+            const defs = getCardDefinitions(card);
+            const def1 = defs[0] || { text: '', image: '', audio: '' };
+            const def2 = defs[1] || { text: '', image: '', audio: '' };
+            const deckOptions = state.decks
+              .map(
+                (d) => `<option value="${escapeHtml(d.id)}" ${d.id === card.deckId ? 'selected' : ''}>${escapeHtml(d.name)}</option>`
+              )
+              .join('');
+
+            return `
+              <div data-bulk-row="${escapeHtml(card.id)}" class="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs space-y-3">
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
+                  <!-- Front Word + Front Image & Audio Controls -->
+                  <div class="lg:col-span-4 p-3 rounded-xl bg-sky-50/60 border border-sky-200/80 space-y-2">
+                    <label class="block text-[10px] font-extrabold uppercase text-[#029AD7]">#${idx + 1} Front Term / Word</label>
+                    <input type="text" data-bulk-field="front" value="${escapeHtml(card.front)}" placeholder="Enter term..." class="w-full px-3 py-1.5 rounded-xl bg-white border border-sky-200 text-xs font-bold text-slate-900 focus:outline-none focus:border-[#029AD7]" />
+                    <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
+                      <label class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white hover:bg-sky-100/60 border border-slate-200 text-[11px] font-bold text-slate-700 cursor-pointer">
+                        <span>🖼️ ${card.frontImage ? 'Change Img' : 'Add Img'}</span>
+                        <input type="file" accept="image/*" data-bulk-front-img="${escapeHtml(card.id)}" class="hidden" />
+                      </label>
+                      <button type="button" data-bulk-front-rec="${escapeHtml(card.id)}" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white hover:bg-rose-50 border border-slate-200 text-[11px] font-bold text-slate-700">
+                        🎙️ Record
+                      </button>
+                      <label class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-[11px] font-bold text-slate-700 cursor-pointer">
+                        <span>📁 Audio</span>
+                        <input type="file" accept="audio/*" data-bulk-front-audio="${escapeHtml(card.id)}" class="hidden" />
+                      </label>
+                    </div>
+                    ${
+                      card.frontImage
+                        ? `<div class="flex items-center gap-2 pt-1">
+                            <img src="${escapeHtml(card.frontImage)}" alt="Front" class="h-12 w-12 rounded-lg object-cover border border-slate-200" />
+                            <button type="button" data-bulk-clear-front-img="${escapeHtml(card.id)}" class="text-[11px] font-bold text-[#EB5E25] hover:underline">Remove Img</button>
+                          </div>`
+                        : ''
+                    }
+                    ${
+                      card.frontAudio
+                        ? `<div class="flex items-center gap-2 pt-1">
+                            <audio src="${escapeHtml(card.frontAudio)}" controls class="h-7 flex-1 min-w-0"></audio>
+                            <button type="button" data-bulk-clear-front-audio="${escapeHtml(card.id)}" class="text-[11px] font-bold text-[#EB5E25] hover:underline shrink-0">Remove</button>
+                          </div>`
+                        : ''
+                    }
+                  </div>
+
+                  <!-- Definition 1 + Def 1 Image & Audio Controls -->
+                  <div class="lg:col-span-3 p-3 rounded-xl bg-amber-50/50 border border-amber-200/80 space-y-2">
+                    <label class="block text-[10px] font-extrabold uppercase text-[#b56d14]">Definition 1</label>
+                    <input type="text" data-bulk-field="def1" value="${escapeHtml(def1.text)}" placeholder="Meaning 1..." class="w-full px-3 py-1.5 rounded-xl bg-white border border-amber-200 text-xs text-slate-800 focus:outline-none focus:border-[#F1992C]" />
+                    <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
+                      <label class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white hover:bg-amber-100/60 border border-slate-200 text-[11px] font-bold text-slate-700 cursor-pointer">
+                        <span>🖼️ ${def1.image ? 'Img' : '+ Img'}</span>
+                        <input type="file" accept="image/*" data-bulk-def-img="0" class="hidden" />
+                      </label>
+                      <button type="button" data-bulk-def-rec="0" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white hover:bg-rose-50 border border-slate-200 text-[11px] font-bold text-slate-700">
+                        🎙️ Rec
+                      </button>
+                      <label class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-[11px] font-bold text-slate-700 cursor-pointer">
+                        <span>📁 Audio</span>
+                        <input type="file" accept="audio/*" data-bulk-def-audio="0" class="hidden" />
+                      </label>
+                    </div>
+                    ${
+                      def1.image
+                        ? `<div class="flex items-center gap-2 pt-1">
+                            <img src="${escapeHtml(def1.image)}" alt="Def 1" class="h-10 w-10 rounded-lg object-cover border border-slate-200" />
+                            <button type="button" data-bulk-clear-def-img="0" class="text-[10px] font-bold text-[#EB5E25] hover:underline">Remove</button>
+                          </div>`
+                        : ''
+                    }
+                    ${
+                      def1.audio
+                        ? `<div class="flex items-center gap-2 pt-1">
+                            <audio src="${escapeHtml(def1.audio)}" controls class="h-7 flex-1 min-w-0"></audio>
+                            <button type="button" data-bulk-clear-def-audio="0" class="text-[10px] font-bold text-[#EB5E25] hover:underline shrink-0">Remove</button>
+                          </div>`
+                        : ''
+                    }
+                  </div>
+
+                  <!-- Definition 2 + Def 2 Image & Audio Controls -->
+                  <div class="lg:col-span-3 p-3 rounded-xl bg-amber-50/30 border border-amber-200/60 space-y-2">
+                    <label class="block text-[10px] font-extrabold uppercase text-[#b56d14]">Definition 2 (Optional)</label>
+                    <input type="text" data-bulk-field="def2" value="${escapeHtml(def2.text)}" placeholder="Second meaning..." class="w-full px-3 py-1.5 rounded-xl bg-white border border-amber-200 text-xs text-slate-800 focus:outline-none focus:border-[#F1992C]" />
+                    <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
+                      <label class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white hover:bg-amber-100/60 border border-slate-200 text-[11px] font-bold text-slate-700 cursor-pointer">
+                        <span>🖼️ ${def2.image ? 'Img' : '+ Img'}</span>
+                        <input type="file" accept="image/*" data-bulk-def-img="1" class="hidden" />
+                      </label>
+                      <button type="button" data-bulk-def-rec="1" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white hover:bg-rose-50 border border-slate-200 text-[11px] font-bold text-slate-700">
+                        🎙️ Rec
+                      </button>
+                      <label class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-[11px] font-bold text-slate-700 cursor-pointer">
+                        <span>📁 Audio</span>
+                        <input type="file" accept="audio/*" data-bulk-def-audio="1" class="hidden" />
+                      </label>
+                    </div>
+                    ${
+                      def2.image
+                        ? `<div class="flex items-center gap-2 pt-1">
+                            <img src="${escapeHtml(def2.image)}" alt="Def 2" class="h-10 w-10 rounded-lg object-cover border border-slate-200" />
+                            <button type="button" data-bulk-clear-def-img="1" class="text-[10px] font-bold text-[#EB5E25] hover:underline">Remove</button>
+                          </div>`
+                        : ''
+                    }
+                    ${
+                      def2.audio
+                        ? `<div class="flex items-center gap-2 pt-1">
+                            <audio src="${escapeHtml(def2.audio)}" controls class="h-7 flex-1 min-w-0"></audio>
+                            <button type="button" data-bulk-clear-def-audio="1" class="text-[10px] font-bold text-[#EB5E25] hover:underline shrink-0">Remove</button>
+                          </div>`
+                        : ''
+                    }
+                  </div>
+
+                  <!-- Deck Selector & Delete Card -->
+                  <div class="lg:col-span-2 flex flex-col justify-between gap-2 p-2">
+                    <div>
+                      <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Deck</label>
+                      <select data-bulk-field="deckId" class="w-full px-2.5 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-800">
+                        ${deckOptions}
+                      </select>
+                    </div>
+                    <button type="button" data-bulk-delete="${escapeHtml(card.id)}" class="w-full px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-[#EB5E25] font-bold text-xs transition-colors">
+                      Delete Card
+                    </button>
+                  </div>
+                </div>
+              </div>
+            `;
+          })
+          .join('');
+
+        const ensureCardDefSlot = (card, defIdx) => {
+          const defs = getCardDefinitions(card);
+          while (defs.length <= defIdx) {
+            defs.push({ id: generateId('def'), text: '', image: '', audio: '' });
+          }
+          card.definitions = defs;
+          return card.definitions[defIdx];
+        };
+
+        container.querySelectorAll('[data-bulk-row]').forEach((row) => {
+          const cardId = row.getAttribute('data-bulk-row');
+          const syncRowTextAndDeck = () => {
+            const card = state.cards.find((c) => c.id === cardId);
+            if (!card) return;
+            const frontVal = row.querySelector('[data-bulk-field="front"]').value;
+            const def1Val = row.querySelector('[data-bulk-field="def1"]').value;
+            const def2Val = row.querySelector('[data-bulk-field="def2"]').value;
+            const deckIdVal = row.querySelector('[data-bulk-field="deckId"]').value;
+
+            card.front = frontVal;
+            card.deckId = deckIdVal;
+            const existingDefs = getCardDefinitions(card);
+            const updatedDefs = [];
+            if (def1Val.trim() || existingDefs[0]?.image || existingDefs[0]?.audio) {
+              updatedDefs.push({
+                id: existingDefs[0]?.id || generateId('def'),
+                text: def1Val.trim(),
+                image: existingDefs[0]?.image || '',
+                audio: existingDefs[0]?.audio || ''
+              });
+            }
+            if (def2Val.trim() || existingDefs[1]?.image || existingDefs[1]?.audio) {
+              updatedDefs.push({
+                id: existingDefs[1]?.id || generateId('def'),
+                text: def2Val.trim(),
+                image: existingDefs[1]?.image || '',
+                audio: existingDefs[1]?.audio || ''
+              });
+            }
+            for (let i = 2; i < existingDefs.length; i++) {
+              updatedDefs.push(existingDefs[i]);
+            }
+            card.definitions = updatedDefs;
+          };
+
+          row.querySelectorAll('input[type="text"], select').forEach((inp) => {
+            inp.addEventListener('input', () => {
+              syncRowTextAndDeck();
+            });
+            inp.addEventListener('change', () => {
+              syncRowTextAndDeck();
+              saveWorkspaceToCloud();
+              renderSidebar();
             });
           });
-          gridEl.querySelectorAll('[data-toggle-inline-deck]').forEach((btn) => {
-            btn.addEventListener('click', (e) => {
-              e.stopPropagation();
-              const deckId = btn.getAttribute('data-toggle-inline-deck');
-              if (state.expandedAllViewDeckIds.has(deckId)) {
-                state.expandedAllViewDeckIds.delete(deckId);
-              } else {
-                state.expandedAllViewDeckIds.add(deckId);
-              }
+          row.addEventListener('flushBulkRow', () => {
+            syncRowTextAndDeck();
+          });
+
+          // Front Image Upload & Clear in Bulk Row
+          row.querySelector('[data-bulk-front-img]')?.addEventListener('change', (e) => {
+            const file = e.target.files?.[0];
+            const card = state.cards.find((c) => c.id === cardId);
+            if (!file || !card) return;
+            syncRowTextAndDeck();
+            readFileAsDataUrl(file, (url) => {
+              card.frontImage = url;
+              saveWorkspaceToCloud();
               renderTeacherStudio();
             });
           });
-          gridEl.querySelectorAll('[data-card-audio]').forEach((btn) => {
-            btn.addEventListener('click', () => {
-              new Audio(btn.getAttribute('data-card-audio')).play().catch(() => {});
+          row.querySelector('[data-bulk-clear-front-img]')?.addEventListener('click', () => {
+            const card = state.cards.find((c) => c.id === cardId);
+            if (!card) return;
+            syncRowTextAndDeck();
+            card.frontImage = '';
+            saveWorkspaceToCloud();
+            renderTeacherStudio();
+          });
+
+          // Front Audio Record, Upload & Clear in Bulk Row
+          row.querySelector('[data-bulk-front-rec]')?.addEventListener('click', (e) => {
+            const card = state.cards.find((c) => c.id === cardId);
+            if (!card) return;
+            syncRowTextAndDeck();
+            toggleVoiceRecording(`bulk_front_${cardId}`, e.currentTarget, (url) => {
+              card.frontAudio = url;
+              saveWorkspaceToCloud();
+              renderTeacherStudio();
             });
           });
-          gridEl.querySelectorAll('[data-edit-card]').forEach((btn) => {
-            btn.addEventListener('click', () => {
-              openWysiwygModal(btn.getAttribute('data-edit-card'));
+          row.querySelector('[data-bulk-front-audio]')?.addEventListener('change', (e) => {
+            const file = e.target.files?.[0];
+            const card = state.cards.find((c) => c.id === cardId);
+            if (!file || !card) return;
+            syncRowTextAndDeck();
+            readFileAsDataUrl(file, (url) => {
+              card.frontAudio = url;
+              saveWorkspaceToCloud();
+              renderTeacherStudio();
             });
           });
-          gridEl.querySelectorAll('[data-delete-card]').forEach((btn) => {
+          row.querySelector('[data-bulk-clear-front-audio]')?.addEventListener('click', () => {
+            const card = state.cards.find((c) => c.id === cardId);
+            if (!card) return;
+            syncRowTextAndDeck();
+            card.frontAudio = '';
+            saveWorkspaceToCloud();
+            renderTeacherStudio();
+          });
+
+          // Definition 1 & 2 Image/Audio Controls in Bulk Row
+          row.querySelectorAll('[data-bulk-def-img]').forEach((inp) => {
+            inp.addEventListener('change', (e) => {
+              const defIdx = Number(inp.getAttribute('data-bulk-def-img'));
+              const file = e.target.files?.[0];
+              const card = state.cards.find((c) => c.id === cardId);
+              if (!file || !card) return;
+              syncRowTextAndDeck();
+              readFileAsDataUrl(file, (url) => {
+                const slot = ensureCardDefSlot(card, defIdx);
+                slot.image = url;
+                saveWorkspaceToCloud();
+                renderTeacherStudio();
+              });
+            });
+          });
+          row.querySelectorAll('[data-bulk-clear-def-img]').forEach((btn) => {
             btn.addEventListener('click', () => {
-              const id = btn.getAttribute('data-delete-card');
-              state.cards = state.cards.filter((c) => c.id !== id);
+              const defIdx = Number(btn.getAttribute('data-bulk-clear-def-img'));
+              const card = state.cards.find((c) => c.id === cardId);
+              if (!card) return;
+              syncRowTextAndDeck();
+              const slot = ensureCardDefSlot(card, defIdx);
+              slot.image = '';
+              saveWorkspaceToCloud();
+              renderTeacherStudio();
+            });
+          });
+          row.querySelectorAll('[data-bulk-def-rec]').forEach((btn) => {
+            btn.addEventListener('click', (e) => {
+              const defIdx = Number(btn.getAttribute('data-bulk-def-rec'));
+              const card = state.cards.find((c) => c.id === cardId);
+              if (!card) return;
+              syncRowTextAndDeck();
+              toggleVoiceRecording(`bulk_def_${cardId}_${defIdx}`, e.currentTarget, (url) => {
+                const slot = ensureCardDefSlot(card, defIdx);
+                slot.audio = url;
+                saveWorkspaceToCloud();
+                renderTeacherStudio();
+              });
+            });
+          });
+          row.querySelectorAll('[data-bulk-def-audio]').forEach((inp) => {
+            inp.addEventListener('change', (e) => {
+              const defIdx = Number(inp.getAttribute('data-bulk-def-audio'));
+              const file = e.target.files?.[0];
+              const card = state.cards.find((c) => c.id === cardId);
+              if (!file || !card) return;
+              syncRowTextAndDeck();
+              readFileAsDataUrl(file, (url) => {
+                const slot = ensureCardDefSlot(card, defIdx);
+                slot.audio = url;
+                saveWorkspaceToCloud();
+                renderTeacherStudio();
+              });
+            });
+          });
+          row.querySelectorAll('[data-bulk-clear-def-audio]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const defIdx = Number(btn.getAttribute('data-bulk-clear-def-audio'));
+              const card = state.cards.find((c) => c.id === cardId);
+              if (!card) return;
+              syncRowTextAndDeck();
+              const slot = ensureCardDefSlot(card, defIdx);
+              slot.audio = '';
+              saveWorkspaceToCloud();
+              renderTeacherStudio();
+            });
+          });
+
+          const delBtn = row.querySelector('[data-bulk-delete]');
+          if (delBtn) {
+            delBtn.addEventListener('click', () => {
+              state.cards = state.cards.filter((c) => c.id !== cardId);
               saveWorkspaceToCloud();
               renderAll();
-              showToast('Flashcard deleted');
             });
-          });
-        }
+          }
+        });
       }
 
       /* --------------------------------------------------------------------------
-         7A. STUDENT PRACTICE CORE & 3D FLASHCARDS
+         7. RENDERING: STUDENT PRACTICE VIEW (FLASHCARDS, MATCHING, SPELLING)
       -------------------------------------------------------------------------- */
       function getPracticeCards() {
-        if (state.practiceDeckIds.size === 0) return [];
         return state.cards.filter((c) => state.practiceDeckIds.has(c.deckId));
       }
 
-      function renderPracticeDropdownChecklist() {
-        const labelEl = document.getElementById('practiceDeckDropdownLabel');
-        const checklistEl = document.getElementById('practiceDeckChecklist');
+      function renderPracticeDeckDropdown() {
+        const label = document.getElementById('practiceDeckDropdownLabel');
+        const checklist = document.getElementById('practiceDeckChecklist');
         const tagWrap = document.getElementById('practiceDropdownTagFilterWrap');
         const tagChips = document.getElementById('practiceDropdownTagChips');
         const clearTagBtn = document.getElementById('clearPracticeTagFilterBtn');
 
-        const visibleDecks = getFilteredDecksByTag();
-        const selectedCount = visibleDecks.filter((d) => state.practiceDeckIds.has(d.id)).length;
-
-        if (labelEl) {
-          if (selectedCount === 0) labelEl.textContent = 'Select Decks';
-          else if (selectedCount === visibleDecks.length) labelEl.textContent = `All Decks (${selectedCount})`;
-          else labelEl.textContent = `${selectedCount} Deck(s) Selected`;
+        if (label) {
+          if (state.practiceDeckIds.size === 0) {
+            label.textContent = 'No Decks Selected';
+          } else if (state.practiceDeckIds.size === state.decks.length) {
+            label.textContent = `All Decks (${state.decks.length})`;
+          } else if (state.practiceDeckIds.size === 1) {
+            const onlyId = Array.from(state.practiceDeckIds)[0];
+            const d = getDeckById(onlyId);
+            label.textContent = d ? d.name : '1 Deck Selected';
+          } else {
+            label.textContent = `${state.practiceDeckIds.size} Decks Selected`;
+          }
         }
 
-        const folders = getAllUniqueTags();
+        const tags = getAllUniqueTags();
         if (tagWrap && tagChips) {
-          if (folders.length > 0) {
+          if (tags.length > 0) {
             tagWrap.classList.remove('hidden');
             if (clearTagBtn) clearTagBtn.classList.toggle('hidden', !state.selectedTagFilter);
-            tagChips.innerHTML = folders
-              .map((f) => {
-                const active = state.selectedTagFilter.toLowerCase() === f.toLowerCase();
-                return `<button type="button" data-practice-folder="${escapeHtml(f)}" class="px-2 py-0.5 rounded-md text-[10px] font-bold ${
-                  active ? 'bg-[#F1992C] text-white' : 'bg-white text-slate-700 border border-slate-200'
-                }">📁 ${escapeHtml(f)}</button>`;
+            tagChips.innerHTML = tags
+              .map((t) => {
+                const active = state.selectedTagFilter.toLowerCase() === t.toLowerCase();
+                return `<button type="button" data-practice-tag="${escapeHtml(t)}" class="px-2 py-0.5 rounded-md text-[10px] font-bold ${
+                  active ? 'bg-[#F1992C] text-white' : 'bg-white border border-slate-200 text-slate-700'
+                }">📁 ${escapeHtml(t)}</button>`;
               })
               .join('');
 
-            tagChips.querySelectorAll('[data-practice-folder]').forEach((btn) => {
-              btn.addEventListener('click', () => {
-                const f = btn.getAttribute('data-practice-folder') || '';
-                state.selectedTagFilter = state.selectedTagFilter.toLowerCase() === f.toLowerCase() ? '' : f;
-                state.practiceDeckIds = new Set(getFilteredDecksByTag().map((d) => d.id));
+            tagChips.querySelectorAll('[data-practice-tag]').forEach((btn) => {
+              btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const clicked = btn.getAttribute('data-practice-tag') || '';
+                state.selectedTagFilter =
+                  state.selectedTagFilter.toLowerCase() === clicked.toLowerCase() ? '' : clicked;
+                if (state.selectedTagFilter) {
+                  const matching = getFilteredDecksByTag();
+                  state.practiceDeckIds = new Set(matching.map((d) => d.id));
+                }
                 state.practiceIndex = 0;
                 renderAll();
               });
@@ -2839,63 +2873,56 @@
           }
         }
 
-        if (!checklistEl) return;
-        checklistEl.innerHTML = visibleDecks
-          .map((deck) => {
-            const checked = state.practiceDeckIds.has(deck.id);
-            const count = state.cards.filter((c) => c.deckId === deck.id).length;
+        if (!checklist) return;
+        const decksToShow = getFilteredDecksByTag();
+        checklist.innerHTML = decksToShow
+          .map((d) => {
+            const checked = state.practiceDeckIds.has(d.id);
+            const count = state.cards.filter((c) => c.deckId === d.id).length;
             return `
-              <label class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl hover:bg-stone-50 cursor-pointer text-xs">
+              <label class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl hover:bg-slate-50 cursor-pointer text-xs">
                 <span class="flex items-center gap-2 min-w-0">
-                  <input type="checkbox" data-dropdown-deck="${escapeHtml(deck.id)}" ${checked ? 'checked' : ''} class="rounded border-slate-300 text-[#029AD7]" />
-                  <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${escapeHtml(deck.color || '#029AD7')}"></span>
-                  <span class="font-bold text-slate-800 truncate">${escapeHtml(deck.name)}</span>
+                  <input type="checkbox" data-practice-deck-cb="${escapeHtml(d.id)}" ${checked ? 'checked' : ''} class="rounded border-slate-300 text-[#029AD7]" />
+                  <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${escapeHtml(d.color || '#029AD7')}"></span>
+                  <span class="font-semibold text-slate-800 truncate">${escapeHtml(d.name)}</span>
                 </span>
-                <span class="text-[10px] font-semibold text-slate-400 shrink-0">${count}</span>
+                <span class="text-[11px] text-slate-400 font-bold">${count}</span>
               </label>
             `;
           })
           .join('');
 
-        checklistEl.querySelectorAll('[data-dropdown-deck]').forEach((cb) => {
+        checklist.querySelectorAll('[data-practice-deck-cb]').forEach((cb) => {
           cb.addEventListener('change', () => {
-            const id = cb.getAttribute('data-dropdown-deck');
+            const id = cb.getAttribute('data-practice-deck-cb');
             if (cb.checked) state.practiceDeckIds.add(id);
             else state.practiceDeckIds.delete(id);
             state.practiceIndex = 0;
             state.practiceFlipped = false;
-            renderAll();
+            renderSidebar();
+            renderPracticeView();
           });
         });
       }
 
       function renderPracticeView() {
-        renderPracticeDropdownChecklist();
-
-        // Update Activity Tab Styles
-        document.querySelectorAll('.activity-tab-btn').forEach((btn) => {
-          const mode = btn.getAttribute('data-activity-mode');
-          const isActive = mode === state.practiceActivity;
-          if (mode === 'flashcards') {
-            btn.className = isActive
-              ? 'activity-tab-btn px-4 py-2 rounded-xl font-bold text-xs sm:text-sm bg-[#029AD7] text-white shadow-2xs transition-all'
-              : 'activity-tab-btn px-4 py-2 rounded-xl font-bold text-xs sm:text-sm bg-[#029AD7]/10 text-slate-800 hover:bg-[#029AD7]/20 transition-all';
-          } else if (mode === 'matching') {
-            btn.className = isActive
-              ? 'activity-tab-btn px-4 py-2 rounded-xl font-bold text-xs sm:text-sm bg-[#F1992C] text-white shadow-2xs transition-all'
-              : 'activity-tab-btn px-4 py-2 rounded-xl font-bold text-xs sm:text-sm bg-[#F1992C]/15 text-slate-800 hover:bg-[#F1992C]/25 transition-all';
-          } else if (mode === 'spelling') {
-            btn.className = isActive
-              ? 'activity-tab-btn px-4 py-2 rounded-xl font-bold text-xs sm:text-sm bg-[#93A458] text-white shadow-2xs transition-all'
-              : 'activity-tab-btn px-4 py-2 rounded-xl font-bold text-xs sm:text-sm bg-[#93A458]/15 text-slate-800 hover:bg-[#93A458]/25 transition-all';
-          }
-        });
-
+        renderPracticeDeckDropdown();
         const cards = getPracticeCards();
         const emptyState = document.getElementById('practiceEmptyState');
         const flashcardsPanel = document.getElementById('activityFlashcardsPanel');
         const matchingPanel = document.getElementById('activityMatchingPanel');
         const spellingPanel = document.getElementById('activitySpellingPanel');
+
+        // Highlight active activity tab
+        document.querySelectorAll('.activity-tab-btn').forEach((btn) => {
+          const mode = btn.getAttribute('data-activity-mode');
+          const isActive = mode === state.practiceActivity;
+          if (isActive) {
+            btn.className = 'activity-tab-btn px-4 py-2 rounded-xl font-bold text-xs sm:text-sm bg-[#029AD7] text-white shadow-2xs transition-all';
+          } else {
+            btn.className = 'activity-tab-btn px-4 py-2 rounded-xl font-bold text-xs sm:text-sm bg-stone-100 text-slate-700 hover:bg-slate-200/70 transition-all';
+          }
+        });
 
         if (cards.length === 0) {
           if (emptyState) emptyState.classList.remove('hidden');
@@ -2910,43 +2937,52 @@
         if (matchingPanel) matchingPanel.classList.toggle('hidden', state.practiceActivity !== 'matching');
         if (spellingPanel) spellingPanel.classList.toggle('hidden', state.practiceActivity !== 'spelling');
 
-        if (state.practiceActivity === 'matching') {
-          initMatchingBoard();
-          return;
+        if (state.practiceActivity === 'flashcards') {
+          renderFlashcardFlipStage(cards);
+        } else if (state.practiceActivity === 'matching') {
+          if (state.matchingTiles.length === 0) {
+            initMatchingBoard();
+          } else {
+            renderMatchingBoard();
+          }
+        } else if (state.practiceActivity === 'spelling') {
+          if (state.spellingQueue.length === 0) {
+            initSpellingTest();
+          } else {
+            renderSpellingQuestion();
+          }
         }
+      }
 
-        if (state.practiceActivity === 'spelling') {
-          initSpellingTest();
-          return;
-        }
-
-        // Render 3D Flashcards Activity
+      function renderFlashcardFlipStage(cards) {
         if (state.practiceIndex >= cards.length) state.practiceIndex = 0;
+        if (state.practiceIndex < 0) state.practiceIndex = cards.length - 1;
+
         const card = cards[state.practiceIndex];
         const deck = getDeckById(card.deckId);
         const defs = getCardDefinitions(card);
 
         const cardInner = document.getElementById('practiceCardInner');
         const deckPill = document.getElementById('practiceDeckPill');
-        const progressText = document.getElementById('practiceProgressText');
         const frontDeckTag = document.getElementById('practiceFrontDeckTag');
-        const frontAudioBtn = document.getElementById('practiceFrontAudioBtn');
+        const progressText = document.getElementById('practiceProgressText');
         const frontContent = document.getElementById('practiceFrontContent');
-        const backWordMini = document.getElementById('practiceBackWordMini');
         const backContent = document.getElementById('practiceBackContent');
+        const backWordMini = document.getElementById('practiceBackWordMini');
+        const frontAudioBtn = document.getElementById('practiceFrontAudioBtn');
 
         if (cardInner) {
           cardInner.classList.toggle('is-flipped', state.practiceFlipped);
         }
         if (deckPill) {
-          deckPill.textContent = deck?.name || 'Deck';
+          deckPill.textContent = deck ? deck.name : 'Deck';
+        }
+        if (frontDeckTag) {
+          frontDeckTag.textContent = deck ? deck.name : 'Deck';
+          frontDeckTag.style.backgroundColor = deck?.color || '#029AD7';
         }
         if (progressText) {
           progressText.textContent = `Card ${state.practiceIndex + 1} of ${cards.length}`;
-        }
-        if (frontDeckTag) {
-          frontDeckTag.textContent = deck?.name || 'Deck';
-          frontDeckTag.style.backgroundColor = deck?.color || '#029AD7';
         }
         if (backWordMini) {
           backWordMini.textContent = card.front || '';
@@ -3145,7 +3181,7 @@
             ? 'px-3 py-1.5 rounded-lg bg-white text-slate-900 shadow-2xs'
             : 'px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900';
           diffHardBtn.className = state.matchingDifficulty === 'hard'
-            ? 'px-3 py-1.5 rounded-lg bg-white text-slate-900 shadow-2xs'
+            ? 'px-3 py-1.5 rounded-lg bg-[#EB5E25] text-white shadow-2xs'
             : 'px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900';
         }
 
@@ -3158,87 +3194,82 @@
         }
 
         if (!grid) return;
+        if (state.matchingTiles.length === 0) {
+          grid.innerHTML = `<div class="col-span-full bg-white rounded-2xl border border-slate-200 p-8 text-center text-xs text-slate-500">Add at least one flashcard with a term and definition to play Matching.</div>`;
+          return;
+        }
+
         grid.innerHTML = state.matchingTiles
           .map((tile) => {
             const isSelected = state.matchingSelectedTileIds.includes(tile.uid);
+            const isShown = tile.matched || tile.revealed || isSelected;
+
             if (tile.matched) {
               return `
-                <div class="min-h-[120px] rounded-2xl bg-[#93A458]/15 border-2 border-[#93A458]/40 p-4 flex flex-col items-center justify-center text-center opacity-70">
-                  <span class="text-xs font-extrabold text-[#5b6830] mb-1">✓ Matched</span>
-                  <div class="text-xs sm:text-sm font-bold text-slate-700 line-clamp-3">${escapeHtml(tile.text)}</div>
+                <div class="min-h-[126px] p-4 rounded-2xl bg-[#93A458]/15 border-2 border-[#93A458]/40 flex flex-col items-center justify-center text-center opacity-75">
+                  <span class="text-[10px] font-extrabold uppercase text-[#5b6830] mb-1">✓ Matched</span>
+                  <p class="text-xs font-bold text-slate-700 line-clamp-3">${escapeHtml(tile.text)}</p>
                 </div>
               `;
             }
 
-            if (!tile.revealed) {
+            if (!isShown) {
               return `
-                <button type="button" data-match-tile="${escapeHtml(tile.uid)}" class="min-h-[120px] rounded-2xl bg-gradient-to-br from-[#029AD7] to-[#00BFDF] hover:opacity-95 text-white border-2 border-white shadow-2xs p-4 flex flex-col items-center justify-center text-center transition-transform active:scale-95">
-                  <span class="text-2xl font-display font-extrabold">?</span>
-                  <span class="text-[11px] font-bold uppercase tracking-wider opacity-85 mt-1">Click to Flip</span>
+                <button type="button" data-tile-uid="${escapeHtml(tile.uid)}" class="min-h-[126px] p-4 rounded-2xl bg-gradient-to-br from-[#029AD7] to-[#00BFDF] hover:opacity-95 text-white font-display font-extrabold text-xl shadow-2xs flex items-center justify-center transition-transform active:scale-95">
+                  ?
                 </button>
               `;
             }
 
+            // Neutral, identical card styling with NO "Term" or "Definition" labels
             return `
-              <button type="button" data-match-tile="${escapeHtml(tile.uid)}" class="min-h-[120px] rounded-2xl bg-white hover:bg-sky-50/40 border-2 ${
-                isSelected ? 'border-[#029AD7] ring-2 ring-[#029AD7]/30 bg-sky-50/50' : 'border-slate-200/90'
-              } shadow-2xs p-4 flex flex-col items-center justify-center text-center gap-2 transition-all active:scale-95">
+              <button type="button" data-tile-uid="${escapeHtml(tile.uid)}" class="min-h-[126px] p-4 rounded-2xl border-2 text-center flex flex-col items-center justify-center gap-1.5 transition-all ${
+                isSelected
+                  ? 'bg-sky-50 border-[#029AD7] ring-2 ring-[#029AD7]/30 shadow-md'
+                  : 'bg-white border-slate-200 hover:border-[#029AD7]'
+              }">
                 ${
                   tile.image
-                    ? `<img src="${escapeHtml(tile.image)}" alt="" class="max-h-16 rounded-lg object-contain" />`
+                    ? `<img src="${escapeHtml(tile.image)}" alt="" class="max-h-14 rounded-lg object-contain" />`
                     : ''
                 }
-                <div class="text-xs sm:text-sm font-bold text-slate-800 break-words max-w-full leading-snug">
-                  ${escapeHtml(tile.text)}
-                </div>
+                <p class="text-xs sm:text-sm font-bold text-slate-800 line-clamp-4">${escapeHtml(tile.text)}</p>
               </button>
             `;
           })
           .join('');
 
-        grid.querySelectorAll('[data-match-tile]').forEach((btn) => {
-          btn.addEventListener('click', () => {
-            handleMatchingTileClick(btn.getAttribute('data-match-tile'));
-          });
+        grid.querySelectorAll('[data-tile-uid]').forEach((btn) => {
+          btn.addEventListener('click', () => handleMatchingTileClick(btn.getAttribute('data-tile-uid')));
         });
       }
 
-      function handleMatchingTileClick(tileUid) {
-        const clickedTile = state.matchingTiles.find((t) => t.uid === tileUid);
-        if (!clickedTile || clickedTile.matched) return;
+      function handleMatchingTileClick(uid) {
+        const tile = state.matchingTiles.find((t) => t.uid === uid);
+        if (!tile || tile.matched) return;
 
-        // In Memory Flip mode, if 2 unmatched cards are currently open during the 4s delay,
-        // clicking a new card immediately hides the 2 unmatched cards and flips the newly clicked card.
-        if (state.matchingLocked && state.matchingStyle === 'memory') {
+        // If 2 unmatched tiles are currently waiting to flip back, clicking a new card
+        // immediately flips those unmatched cards back to hidden and starts the new selection.
+        if (state.matchingLocked && state.matchingSelectedTileIds.length === 2) {
+          if (state.matchingSelectedTileIds.includes(uid)) return;
           if (state.matchingResetTimer) {
             clearTimeout(state.matchingResetTimer);
             state.matchingResetTimer = null;
           }
-          state.matchingLocked = false;
-          state.matchingSelectedTileIds.forEach((id) => {
-            const prevTile = state.matchingTiles.find((t) => t.uid === id);
-            if (prevTile && !prevTile.matched) {
-              prevTile.revealed = false;
-            }
-          });
-          state.matchingSelectedTileIds = [];
-        } else if (state.matchingLocked) {
-          return;
-        }
-
-        if (state.matchingSelectedTileIds.includes(tileUid)) {
-          if (state.matchingStyle === 'faceup') {
-            state.matchingSelectedTileIds = state.matchingSelectedTileIds.filter((id) => id !== tileUid);
-            renderMatchingBoard();
+          if (state.matchingStyle === 'memory') {
+            state.matchingSelectedTileIds.forEach((prevId) => {
+              const prevTile = state.matchingTiles.find((t) => t.uid === prevId);
+              if (prevTile && !prevTile.matched) prevTile.revealed = false;
+            });
           }
-          return;
+          state.matchingSelectedTileIds = [];
+          state.matchingLocked = false;
         }
 
-        clickedTile.revealed = true;
-        if (clickedTile.audio) {
-          new Audio(clickedTile.audio).play().catch(() => {});
-        }
-        state.matchingSelectedTileIds.push(tileUid);
+        if (state.matchingLocked || state.matchingSelectedTileIds.includes(uid)) return;
+
+        tile.revealed = true;
+        state.matchingSelectedTileIds.push(uid);
         renderMatchingBoard();
 
         if (state.matchingSelectedTileIds.length === 2) {
@@ -3246,15 +3277,8 @@
           const first = state.matchingTiles.find((t) => t.uid === firstId);
           const second = state.matchingTiles.find((t) => t.uid === secondId);
 
-          if (!first || !second) {
-            state.matchingSelectedTileIds = [];
-            renderMatchingBoard();
-            return;
-          }
-
-          const isMatch = first.termKey === second.termKey && first.kind !== second.kind;
-
-          if (isMatch) {
+          // Matches whenever one tile is a front term and the other is a back definition for the same word
+          if (first && second && first.termKey === second.termKey && first.kind !== second.kind) {
             first.matched = true;
             second.matched = true;
             state.matchingMatchedCount += 1;
@@ -3263,30 +3287,25 @@
             if (state.matchingMatchedCount === state.matchingTotalPairs) {
               showToast('🎉 All pairs matched!');
             }
-          } else if (state.matchingStyle === 'memory') {
-            state.matchingLocked = true;
-            state.matchingResetTimer = setTimeout(() => {
-              first.revealed = false;
-              second.revealed = false;
-              state.matchingSelectedTileIds = [];
-              state.matchingLocked = false;
-              state.matchingResetTimer = null;
-              renderMatchingBoard();
-            }, 4000);
           } else {
             state.matchingLocked = true;
+            const delayMs = state.matchingStyle === 'memory' ? 4000 : 850;
             state.matchingResetTimer = setTimeout(() => {
+              if (state.matchingStyle === 'memory') {
+                if (first && !first.matched) first.revealed = false;
+                if (second && !second.matched) second.revealed = false;
+              }
               state.matchingSelectedTileIds = [];
               state.matchingLocked = false;
               state.matchingResetTimer = null;
               renderMatchingBoard();
-            }, 650);
+            }, delayMs);
           }
         }
       }
 
       /* --------------------------------------------------------------------------
-         7C. SPELLING TEST
+         7C. SPELLING TEST ACTIVITY
       -------------------------------------------------------------------------- */
       function initSpellingTest() {
         const cards = getPracticeCards().filter((c) => String(c.front || '').trim().length > 0);
@@ -3297,71 +3316,52 @@
         state.spellingMissed = [];
 
         const testCard = document.getElementById('spellingTestCard');
-        const scoreReport = document.getElementById('spellingScoreReport');
+        const reportCard = document.getElementById('spellingScoreReport');
         if (testCard) testCard.classList.remove('hidden');
-        if (scoreReport) scoreReport.classList.add('hidden');
-
+        if (reportCard) reportCard.classList.add('hidden');
         renderSpellingQuestion();
       }
 
       function renderSpellingQuestion() {
         const testCard = document.getElementById('spellingTestCard');
-        const scoreReport = document.getElementById('spellingScoreReport');
+        const reportCard = document.getElementById('spellingScoreReport');
         const progressBadge = document.getElementById('spellingProgressBadge');
         const promptContainer = document.getElementById('spellingPromptContainer');
         const inputEl = document.getElementById('spellingAnswerInput');
-        const submitBtn = document.getElementById('spellingSubmitBtn');
         const feedbackBox = document.getElementById('spellingFeedbackBox');
         const nextBtn = document.getElementById('spellingNextBtn');
-        const defModeBtn = document.getElementById('spellingModeDefinitionBtn');
-        const soundModeBtn = document.getElementById('spellingModeSoundBtn');
-
-        if (defModeBtn && soundModeBtn) {
-          defModeBtn.className = state.spellingMode === 'definition'
-            ? 'px-3 py-1.5 rounded-lg bg-white text-slate-900 shadow-2xs'
-            : 'px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900';
-          soundModeBtn.className = state.spellingMode === 'sound'
-            ? 'px-3 py-1.5 rounded-lg bg-white text-slate-900 shadow-2xs'
-            : 'px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900';
-        }
-
-        if (state.spellingQueue.length === 0) {
-          if (testCard) testCard.classList.add('hidden');
-          if (scoreReport) scoreReport.classList.add('hidden');
-          return;
-        }
+        const submitBtn = document.getElementById('spellingSubmitBtn');
 
         if (state.spellingIndex >= state.spellingQueue.length) {
           if (testCard) testCard.classList.add('hidden');
-          if (scoreReport) scoreReport.classList.remove('hidden');
-
-          const finalScoreText = document.getElementById('spellingFinalScoreText');
+          if (reportCard) reportCard.classList.remove('hidden');
+          const scoreText = document.getElementById('spellingFinalScoreText');
           const missedList = document.getElementById('spellingMissedList');
           const formLink = document.getElementById('spellingGoogleFormLink');
 
-          if (finalScoreText) {
-            finalScoreText.textContent = `You spelled ${state.spellingScore} out of ${state.spellingQueue.length} words correctly on the first try.`;
+          if (scoreText) {
+            scoreText.textContent = `You spelled ${state.spellingScore} out of ${state.spellingQueue.length} words correctly on the first try.`;
           }
           if (missedList) {
             missedList.innerHTML =
               state.spellingMissed.length > 0
-                ? `<div class="text-xs font-extrabold uppercase tracking-wider text-slate-500 mb-1">Words to Review:</div>` +
+                ? `<div class="text-xs font-extrabold uppercase text-slate-500">Words to Review:</div>` +
                   state.spellingMissed
                     .map(
                       (m) => `
-                      <div class="p-3 rounded-xl bg-rose-50/70 border border-rose-200/80 text-xs flex items-center justify-between">
+                      <div class="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-xs flex justify-between">
                         <span class="font-bold text-slate-900">${escapeHtml(m.correct)}</span>
-                        <span class="text-[#EB5E25]">You typed: ${escapeHtml(m.typed)}</span>
+                        <span class="text-[#EB5E25]">You typed: "${escapeHtml(m.typed)}"</span>
                       </div>
                     `
                     )
                     .join('')
-                : `<p class="text-xs font-bold text-[#5b6830] text-center">Perfect score — zero missed words!</p>`;
+                : `<p class="text-xs font-bold text-[#5b6830] text-center">Perfect score! Zero missed words.</p>`;
           }
-          const formUrlParam = urlParams.get('form') || state.googleFormUrl;
           if (formLink) {
-            if (formUrlParam) {
-              formLink.href = formUrlParam;
+            const url = state.googleFormUrl || urlParams.get('form') || '';
+            if (url) {
+              formLink.href = url;
               formLink.classList.remove('hidden');
             } else {
               formLink.classList.add('hidden');
@@ -3386,60 +3386,40 @@
         if (feedbackBox) feedbackBox.classList.add('hidden');
         if (nextBtn) nextBtn.classList.add('hidden');
 
-        const playCardWordAudio = () => {
-          if (card.frontAudio) {
-            new Audio(card.frontAudio).play().catch(() => {});
-          } else if ('speechSynthesis' in window) {
-            window.speechSynthesis.cancel();
-            const utterance = new SpeechSynthesisUtterance(String(card.front || '').trim());
-            utterance.rate = 0.9;
-            window.speechSynthesis.speak(utterance);
-          } else {
-            showToast('Audio playback is not supported in this browser');
-          }
-        };
-
         if (promptContainer) {
-          if (state.spellingMode === 'sound') {
-            promptContainer.innerHTML = `
-              <div class="flex flex-col items-center justify-center text-center py-4 space-y-3">
-                <span class="text-xs font-extrabold uppercase tracking-wider text-slate-500">Sound Only Clue</span>
-                <button type="button" id="spellingPlayAudioBtn" class="inline-flex items-center gap-2.5 px-6 py-3.5 rounded-2xl bg-[#029AD7] hover:bg-[#0284BA] text-white font-extrabold text-sm shadow-2xs transition-all active:scale-95">
-                  <span class="text-lg">🔊</span>
-                  <span>Listen to Word</span>
-                </button>
-                <p class="text-xs text-slate-500 font-medium">Listen carefully and spell the word you hear.</p>
-              </div>
-            `;
-            const playBtn = document.getElementById('spellingPlayAudioBtn');
-            if (playBtn) {
-              playBtn.addEventListener('click', playCardWordAudio);
-            }
-            // Automatically play the word once when the prompt loads
-            setTimeout(playCardWordAudio, 150);
-          } else {
-            promptContainer.innerHTML = `
-              <div class="flex items-center justify-between gap-2">
-                <span class="text-xs font-extrabold uppercase tracking-wider text-slate-500">Definition Clue:</span>
-              </div>
-              <div class="space-y-2">
-                ${
-                  defs.length > 0
-                    ? defs
-                        .map(
-                          (d, i) =>
-                            `<p class="text-sm font-semibold text-slate-800">${defs.length > 1 ? `<strong>${i + 1}.</strong> ` : ''}${escapeHtml(d.text)}</p>`
-                        )
-                        .join('')
-                    : '<p class="text-xs italic text-slate-500">No text definition available — switch to Sound Only mode for audio.</p>'
-                }
-              </div>
+          promptContainer.innerHTML = `
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-extrabold uppercase tracking-wider text-slate-500">Definition Clue:</span>
               ${
-                card.frontImage
-                  ? `<img src="${escapeHtml(card.frontImage)}" alt="Clue" class="max-h-32 rounded-xl object-contain" />`
+                card.frontAudio
+                  ? `<button type="button" id="spellingPlayAudioBtn" class="px-3 py-1 rounded-xl bg-sky-100 text-[#029AD7] font-bold text-xs">🔊 Hear Word</button>`
                   : ''
               }
-            `;
+            </div>
+            <div class="space-y-2">
+              ${
+                defs.length > 0
+                  ? defs
+                      .map(
+                        (d, i) =>
+                          `<p class="text-sm font-semibold text-slate-800">${defs.length > 1 ? `<strong>${i + 1}.</strong> ` : ''}${escapeHtml(d.text)}</p>`
+                      )
+                      .join('')
+                  : '<p class="text-xs italic text-slate-500">Listen to the audio clue or look at the image to spell the word.</p>'
+              }
+            </div>
+            ${
+              card.frontImage
+                ? `<img src="${escapeHtml(card.frontImage)}" alt="Clue" class="max-h-32 rounded-xl object-contain" />`
+                : ''
+            }
+          `;
+
+          const playBtn = document.getElementById('spellingPlayAudioBtn');
+          if (playBtn && card.frontAudio) {
+            playBtn.addEventListener('click', () => {
+              new Audio(card.frontAudio).play().catch(() => {});
+            });
           }
         }
       }
@@ -4289,23 +4269,16 @@
         // View Switchers
         document.getElementById('switchToStudioBtn')?.addEventListener('click', () => switchMainView('studio'));
         document.getElementById('switchToPracticeBtn')?.addEventListener('click', () => {
-          state.practiceDeckIds = new Set(getFilteredDecksByTag().map((d) => d.id));
-          state.practiceIndex = 0;
-          state.practiceFlipped = false;
+          if (state.practiceDeckIds.size === 0 && state.decks.length > 0) {
+            state.practiceDeckIds = new Set(state.decks.map((d) => d.id));
+          }
           switchMainView('practice');
         });
         document.getElementById('switchToLinksBtn')?.addEventListener('click', () => switchMainView('links'));
 
-        // Sidebar All Decks, Shared Decks, Folder Filter Reset, and Student Multi-Deck Controls
+        // Sidebar All Decks, Folder Filter Reset, and Student Multi-Deck Controls
         document.getElementById('selectAllDecksBtn')?.addEventListener('click', () => {
           state.selectedDeckId = 'ALL';
-          renderAll();
-        });
-        document.getElementById('selectSharedWithMeBtn')?.addEventListener('click', async () => {
-          state.selectedDeckId = 'SHARED';
-          if (state.user?.email) {
-            await loadSharedCollaboratorDecks(state.user.email);
-          }
           renderAll();
         });
         document.getElementById('clearSidebarTagFilterBtn')?.addEventListener('click', () => {
@@ -4907,18 +4880,6 @@
           renderSpellingQuestion();
         });
         document.getElementById('restartSpellingBtn')?.addEventListener('click', () => initSpellingTest());
-        document.getElementById('spellingModeDefinitionBtn')?.addEventListener('click', () => {
-          if (state.spellingMode !== 'definition') {
-            state.spellingMode = 'definition';
-            initSpellingTest();
-          }
-        });
-        document.getElementById('spellingModeSoundBtn')?.addEventListener('click', () => {
-          if (state.spellingMode !== 'sound') {
-            state.spellingMode = 'sound';
-            initSpellingTest();
-          }
-        });
 
         // Publish Modal & Shared Links Subpage Buttons
         const openPublishModal = () => {
@@ -5110,21 +5071,7 @@
           }
         });
         document.getElementById('forceCloudPushBtn')?.addEventListener('click', triggerManualCloudSave);
-        document.getElementById('recoverCloudDataBtn')?.addEventListener('click', async () => {
-          if (!state.user) {
-            showToast('Sign in to your teacher account first');
-            return;
-          }
-          showToast('Scanning cloud workspaces for your saved decks...');
-          const ok = await loadTeacherCloudData(state.user.uid);
-          renderAll();
-          if (ok && state.decks.length > 0) {
-            showToast(`Recovered ${state.decks.length} deck(s) and ${state.cards.length} card(s)!`);
-          } else {
-            showToast('No additional decks found under this account UID.');
-          }
-        });
-        const handleTeacherSignOut = async () => {
+        document.getElementById('cloudSignOutBtn')?.addEventListener('click', async () => {
           if (auth) await signOut(auth).catch(() => {});
           state.user = null;
           state.decks = [];
@@ -5133,13 +5080,10 @@
           state.practiceDeckIds.clear();
           state.selectedDeckId = 'ALL';
           state.selectedTagFilter = '';
-          document.getElementById('cloudAccountModal')?.classList.add('hidden');
           updateCloudSyncUI();
           renderAll();
-          showToast('Signed out of Teacher Account');
-        };
-        document.getElementById('cloudSignOutBtn')?.addEventListener('click', handleTeacherSignOut);
-        document.getElementById('headerSignOutBtn')?.addEventListener('click', handleTeacherSignOut);
+          showToast('Signed out');
+        });
       }
 
       /* --------------------------------------------------------------------------
@@ -5153,7 +5097,6 @@
           document.getElementById('switchToLinksBtn')?.classList.add('hidden');
           document.getElementById('openCsvModalBtn')?.classList.add('hidden');
           document.getElementById('openCloudAccountBtn')?.classList.add('hidden');
-          document.getElementById('headerSignOutBtn')?.classList.add('hidden');
           document.getElementById('headerSaveCloudBtn')?.classList.add('hidden');
           document.getElementById('sidebarNewDeckBtn')?.classList.add('hidden');
           document.getElementById('sidebarBackupFooter')?.classList.add('hidden');
