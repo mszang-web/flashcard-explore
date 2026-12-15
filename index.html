@@ -87,14 +87,21 @@
 
       <!-- Right Controls: Row 1 (Account Button) + Row 2 (Toggles & Actions) -->
       <div class="flex flex-col items-end gap-2 shrink-0">
-        <!-- Row 1: Prominent Create Account or Login Button -->
-        <div class="flex items-center justify-end">
+        <!-- Row 1: Prominent Create Account or Login Button + Direct Sign Out Button -->
+        <div class="flex items-center justify-end gap-2">
           <button id="openCloudAccountBtn" type="button" class="inline-flex items-center gap-2 px-4 sm:px-5 py-2.5 rounded-2xl bg-[#029AD7] hover:bg-[#0284BA] text-white font-extrabold text-xs sm:text-sm shadow-sm transition-all active:scale-95" title="Teacher Sign In & Cloud Sync">
             <span id="cloudStatusDot" class="w-2.5 h-2.5 rounded-full bg-white"></span>
             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
             </svg>
             <span id="cloudAccountBtnLabel">Create Account or Login</span>
+          </button>
+
+          <button id="headerSignOutBtn" type="button" class="hidden inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl bg-slate-100 hover:bg-rose-50 text-slate-700 hover:text-[#EB5E25] border border-slate-200 hover:border-rose-200 font-extrabold text-xs sm:text-sm shadow-2xs transition-all active:scale-95" title="Sign out of Teacher Account">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+            </svg>
+            <span>Sign Out</span>
           </button>
         </div>
 
@@ -1271,6 +1278,7 @@
       function updateCloudSyncUI(syncState = null) {
         const dot = document.getElementById('cloudStatusDot');
         const btnLabel = document.getElementById('cloudAccountBtnLabel');
+        const headerSignOutBtn = document.getElementById('headerSignOutBtn');
         const sidebarStatus = document.getElementById('sidebarSyncStatusText');
         const headerSaveBtn = document.getElementById('headerSaveCloudBtn');
         const headerSaveLabel = document.getElementById('headerSaveCloudLabel');
@@ -1281,6 +1289,9 @@
 
         if (state.user) {
           const label = state.user.email || (state.user.isAnonymous ? 'Guest Cloud Sync' : 'Teacher Account');
+          if (headerSignOutBtn && !isStudentMode) {
+            headerSignOutBtn.classList.remove('hidden');
+          }
           if (dot) {
             dot.className =
               syncState === 'saving'
@@ -1319,6 +1330,7 @@
           if (emailDisplay) emailDisplay.textContent = label;
           if (uidDisplay) uidDisplay.textContent = state.user.uid;
         } else {
+          if (headerSignOutBtn) headerSignOutBtn.classList.add('hidden');
           if (dot) dot.className = 'w-2.5 h-2.5 rounded-full bg-white';
           if (btnLabel) btnLabel.textContent = 'Create Account or Login';
           if (headerSaveBtn && headerSaveLabel) {
@@ -1557,18 +1569,18 @@
             ? doc(db, 'artifacts', appId, 'users', targetUid, 'flashcardStudio', 'workspace')
             : doc(db, 'artifacts', appId, 'public', 'data', 'teacherWorkspaces', targetUid);
 
-          const metaSnap = await getDoc(metaRef);
-          const metaData = metaSnap.exists() ? metaSnap.data() : {};
+          let [decksSnap, cardsSnap] = await Promise.all([getDocs(decksCol), getDocs(cardsCol)]);
 
-          const decksCol = isOwner
-            ? collection(db, 'artifacts', appId, 'users', targetUid, 'flashcardDecks')
-            : collection(db, 'artifacts', appId, 'public', 'data', 'teacherWorkspaces', targetUid, 'decks');
-
-          const cardsCol = isOwner
-            ? collection(db, 'artifacts', appId, 'users', targetUid, 'flashcardCards')
-            : collection(db, 'artifacts', appId, 'public', 'data', 'teacherWorkspaces', targetUid, 'cards');
-
-          const [decksSnap, cardsSnap] = await Promise.all([getDocs(decksCol), getDocs(cardsCol)]);
+          // Fallback to public teacherWorkspaces if private collection is empty
+          if (isOwner && decksSnap.empty) {
+            const pubDecksCol = collection(db, 'artifacts', appId, 'public', 'data', 'teacherWorkspaces', targetUid, 'decks');
+            const pubCardsCol = collection(db, 'artifacts', appId, 'public', 'data', 'teacherWorkspaces', targetUid, 'cards');
+            const [pubDecksSnap, pubCardsSnap] = await Promise.all([getDocs(pubDecksCol), getDocs(pubCardsCol)]);
+            if (!pubDecksSnap.empty) {
+              decksSnap = pubDecksSnap;
+              cardsSnap = pubCardsSnap;
+            }
+          }
 
           let loadedDecks = [];
           let loadedCards = [];
@@ -4565,7 +4577,7 @@
           }
         });
         document.getElementById('forceCloudPushBtn')?.addEventListener('click', triggerManualCloudSave);
-        document.getElementById('cloudSignOutBtn')?.addEventListener('click', async () => {
+        const handleTeacherSignOut = async () => {
           if (auth) await signOut(auth).catch(() => {});
           state.user = null;
           state.decks = [];
@@ -4574,10 +4586,13 @@
           state.practiceDeckIds.clear();
           state.selectedDeckId = 'ALL';
           state.selectedTagFilter = '';
+          document.getElementById('cloudAccountModal')?.classList.add('hidden');
           updateCloudSyncUI();
           renderAll();
-          showToast('Signed out');
-        });
+          showToast('Signed out of Teacher Account');
+        };
+        document.getElementById('cloudSignOutBtn')?.addEventListener('click', handleTeacherSignOut);
+        document.getElementById('headerSignOutBtn')?.addEventListener('click', handleTeacherSignOut);
       }
 
       /* --------------------------------------------------------------------------
@@ -4591,6 +4606,7 @@
           document.getElementById('switchToLinksBtn')?.classList.add('hidden');
           document.getElementById('openCsvModalBtn')?.classList.add('hidden');
           document.getElementById('openCloudAccountBtn')?.classList.add('hidden');
+          document.getElementById('headerSignOutBtn')?.classList.add('hidden');
           document.getElementById('headerSaveCloudBtn')?.classList.add('hidden');
           document.getElementById('sidebarNewDeckBtn')?.classList.add('hidden');
           document.getElementById('sidebarBackupFooter')?.classList.add('hidden');
