@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Flashcard Studio — Teacher & Student Learning Workspace</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='bg' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%23029AD7'/%3E%3Cstop offset='100%25' stop-color='%2300BFDF'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='18' fill='url(%23bg)'/%3E%3Crect x='13' y='21' width='24' height='19' rx='4' fill='%23ffffff' transform='rotate(-8 25 30)'/%3E%3Crect x='27' y='24' width='24' height='19' rx='4' fill='%23F1992C' stroke='%23ffffff' stroke-width='2.5' transform='rotate(8 39 33)'/%3E%3C/svg%3E" />
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -396,6 +397,168 @@
             <button id="shufflePracticeBtn" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#F1992C]/15 hover:bg-[#F1992C]/25 border border-[#F1992C]/35 text-slate-800 font-bold text-xs shadow-2xs transition-all">
               <span>🔀 Shuffle</span>
             </button>
+          </div>
+        </div>
+
+        <!-- Empty Practice State -->
+        <div id="practiceEmptyState" class="hidden bg-white rounded-3xl border-2 border-dashed border-slate-300/80 p-12 text-center flex flex-col items-center justify-center">
+          <div class="w-14 h-14 rounded-2xl bg-sky-50 text-[#029AD7] flex items-center justify-center text-2xl mb-3">
+            🗂️
+          </div>
+          <h3 class="font-display font-bold text-lg text-slate-900">No Flashcards Selected to Practice</h3>
+          <p class="text-sm text-slate-500 max-w-md mt-1">Choose one or more decks from the sidebar or the deck selector above to start practicing.</p>
+        </div>
+
+        <!-- ACTIVITY 1: 3D FLIP FLASHCARDS -->
+        <div id="activityFlashcardsPanel" class="max-w-3xl mx-auto space-y-5">
+          <div class="flex items-center justify-between px-2">
+            <span id="practiceDeckPill" class="px-3 py-1 rounded-full text-xs font-extrabold bg-[#029AD7]/15 text-[#029AD7]">Deck</span>
+            <span id="practiceProgressText" class="text-xs font-extrabold text-slate-600">Card 1 of 1</span>
+          </div>
+
+          <!-- 3D Flip Card Stage -->
+          <div id="practiceCardStage" class="perspective-1000 cursor-pointer select-none">
+            <div id="practiceCardInner" class="preserve-3d relative w-full min-h-[340px] sm:min-h-[390px]">
+              <!-- FRONT FACE -->
+              <div class="backface-hidden absolute inset-0 rounded-3xl bg-white border-2 border-sky-200/90 shadow-lg p-6 sm:p-10 flex flex-col justify-between">
+                <div class="flex items-center justify-between gap-2">
+                  <span id="practiceFrontDeckTag" class="px-3 py-1 rounded-full text-[11px] font-extrabold text-white bg-[#029AD7]">Deck</span>
+                  <button id="practiceFrontAudioBtn" type="button" class="hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-[#029AD7] font-bold text-xs transition-colors">
+                    <span>🔊 Listen</span>
+                  </button>
+                </div>
+
+                <div id="practiceFrontContent" class="my-auto py-4 flex flex-col items-center justify-center text-center gap-4">
+                  <!-- Populated dynamically -->
+                </div>
+
+                <div class="text-center text-xs font-bold text-slate-400">
+                  Click card or press <kbd class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-mono">Space</kbd> to flip
+                </div>
+              </div>
+
+              <!-- BACK FACE -->
+              <div class="backface-hidden rotate-y-180 absolute inset-0 rounded-3xl bg-amber-50/90 border-2 border-amber-200 shadow-lg p-6 sm:p-10 flex flex-col justify-between overflow-y-auto">
+                <div class="flex items-center justify-between gap-2 border-b border-amber-200/80 pb-3">
+                  <span class="px-3 py-1 rounded-full text-[11px] font-extrabold bg-[#F1992C] text-white">Definitions</span>
+                  <span id="practiceBackWordMini" class="text-xs font-extrabold text-slate-700 truncate max-w-[60%]">Term</span>
+                </div>
+
+                <div id="practiceBackContent" class="my-auto py-4 space-y-3 overflow-y-auto">
+                  <!-- Populated dynamically -->
+                </div>
+
+                <div class="text-center text-xs font-bold text-amber-800/60 pt-2">
+                  Click card to flip back
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Navigation Controls -->
+          <div class="flex items-center justify-center gap-3">
+            <button id="prevCardBtn" type="button" class="px-5 py-3 rounded-2xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-800 font-bold text-xs sm:text-sm shadow-2xs transition-all active:scale-95">
+              ← Previous
+            </button>
+            <button id="flipCardBtn" type="button" class="px-6 py-3 rounded-2xl bg-[#029AD7] hover:bg-[#0284BA] text-white font-bold text-xs sm:text-sm shadow-2xs transition-all active:scale-95">
+              🔄 Flip Card
+            </button>
+            <button id="nextCardBtn" type="button" class="px-5 py-3 rounded-2xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-800 font-bold text-xs sm:text-sm shadow-2xs transition-all active:scale-95">
+              Next →
+            </button>
+          </div>
+        </div>
+
+        <!-- ACTIVITY 2: MATCHING & MEMORY -->
+        <div id="activityMatchingPanel" class="hidden space-y-5">
+          <!-- Matching Toolbar -->
+          <div class="bg-white rounded-3xl border border-slate-200/90 p-4 shadow-2xs flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-2">
+              <!-- Pair Count -->
+              <div class="bg-stone-100 p-1 rounded-xl flex items-center text-xs font-bold">
+                <button id="matchSize6Btn" type="button" class="px-3 py-1.5 rounded-lg bg-white text-slate-900 shadow-2xs">6 Pairs</button>
+                <button id="matchSizeAllBtn" type="button" class="px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900">All Pairs</button>
+              </div>
+
+              <!-- Game Style: Face Up vs Memory Flip -->
+              <div class="bg-stone-100 p-1 rounded-xl flex items-center text-xs font-bold">
+                <button id="matchStyleFaceUpBtn" type="button" class="px-3 py-1.5 rounded-lg bg-white text-slate-900 shadow-2xs">Face-Up Match</button>
+                <button id="matchStyleMemoryBtn" type="button" class="px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900">Memory Flip</button>
+              </div>
+
+              <!-- Difficulty: Standard vs Hard Mode (Multiple Definitions) -->
+              <div class="bg-stone-100 p-1 rounded-xl flex items-center text-xs font-bold" title="Hard Mode creates a term tile for every definition and allows matching with any valid definition for that word">
+                <button id="matchDifficultyStandardBtn" type="button" class="px-3 py-1.5 rounded-lg bg-white text-slate-900 shadow-2xs">Standard</button>
+                <button id="matchDifficultyHardBtn" type="button" class="px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900">Hard Mode</button>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-2">
+              <span id="matchingStatsBadge" class="px-3 py-1.5 rounded-xl bg-[#93A458]/15 text-[#5b6830] font-extrabold text-xs">Matched: 0 / 0</span>
+              <button id="flipBackMemoryTilesBtn" type="button" class="hidden px-3 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold text-xs">
+                Hide Unmatched
+              </button>
+              <button id="restartMatchingBtn" type="button" class="px-3.5 py-1.5 rounded-xl bg-[#029AD7] hover:bg-[#0284BA] text-white font-bold text-xs shadow-2xs">
+                New Board
+              </button>
+            </div>
+          </div>
+
+          <!-- Matching Tiles Grid -->
+          <div id="matchingGrid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3.5"></div>
+        </div>
+
+        <!-- ACTIVITY 3: SPELLING TEST -->
+        <div id="activitySpellingPanel" class="hidden max-w-2xl mx-auto space-y-5">
+          <div id="spellingTestCard" class="bg-white rounded-3xl border border-slate-200/90 p-6 sm:p-8 shadow-2xs space-y-5">
+            <div class="flex items-center justify-between">
+              <span class="px-3 py-1 rounded-full text-xs font-extrabold bg-[#93A458]/20 text-[#5b6830]">✍️ Spelling Test</span>
+              <span id="spellingProgressBadge" class="text-xs font-extrabold text-slate-600">Word 1 of 1</span>
+            </div>
+
+            <div id="spellingPromptContainer" class="p-5 rounded-2xl bg-stone-50 border border-slate-200/80 space-y-3">
+              <!-- Populated dynamically -->
+            </div>
+
+            <form id="spellingForm" class="space-y-3">
+              <label for="spellingAnswerInput" class="block text-xs font-extrabold uppercase tracking-wider text-slate-500">Type the matching term:</label>
+              <div class="flex flex-col sm:flex-row gap-2.5">
+                <input id="spellingAnswerInput" type="text" autocomplete="off" spellcheck="false" placeholder="Type your spelling here..." class="flex-1 px-4 py-3 rounded-2xl bg-slate-50 border-2 border-slate-200 text-base font-bold text-slate-900 focus:outline-none focus:border-[#029AD7]" />
+                <button id="spellingSubmitBtn" type="submit" class="px-6 py-3 rounded-2xl bg-[#029AD7] hover:bg-[#0284BA] text-white font-bold text-sm shadow-2xs transition-all">
+                  Check Spelling
+                </button>
+              </div>
+            </form>
+
+            <div id="spellingFeedbackBox" class="hidden p-4 rounded-2xl text-sm font-semibold"></div>
+
+            <div class="flex justify-end">
+              <button id="spellingNextBtn" type="button" class="hidden px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs shadow-2xs">
+                Next Word →
+              </button>
+            </div>
+          </div>
+
+          <!-- Final Score Report -->
+          <div id="spellingScoreReport" class="hidden bg-white rounded-3xl border border-slate-200/90 p-6 sm:p-8 shadow-2xs text-center space-y-5">
+            <div class="w-16 h-16 rounded-3xl bg-[#93A458]/20 text-[#5b6830] flex items-center justify-center text-3xl mx-auto">
+              🏆
+            </div>
+            <div>
+              <h3 class="font-display font-extrabold text-2xl text-slate-900">Spelling Test Complete!</h3>
+              <p id="spellingFinalScoreText" class="text-sm text-slate-600 mt-1"></p>
+            </div>
+
+            <div id="spellingMissedList" class="text-left space-y-2 max-w-md mx-auto"></div>
+
+            <div class="flex flex-wrap items-center justify-center gap-3 pt-2">
+              <button id="restartSpellingBtn" type="button" class="px-5 py-2.5 rounded-xl bg-[#029AD7] hover:bg-[#0284BA] text-white font-bold text-xs shadow-2xs">
+                Retake Spelling Test
+              </button>
+              <a id="spellingGoogleFormLink" href="#" target="_blank" rel="noopener noreferrer" class="hidden px-5 py-2.5 rounded-xl bg-[#93A458] hover:opacity-90 text-white font-bold text-xs shadow-2xs">
+                Submit Score to Teacher Form ↗
+              </a>
+            </div>
           </div>
         </div>
       </section>
@@ -905,11 +1068,13 @@
         practiceFlipped: false,
         matchingPairCount: 6,
         matchingStyle: 'faceup',
+        matchingDifficulty: 'standard',
         matchingTiles: [],
         matchingSelectedTileIds: [],
         matchingMatchedCount: 0,
         matchingTotalPairs: 0,
         matchingLocked: false,
+        matchingResetTimer: null,
         spellingQueue: [],
         spellingIndex: 0,
         spellingAttempts: 0,
@@ -1062,6 +1227,21 @@
         } catch (err) {
           console.error('Failed to decode share payload:', err);
           return null;
+        }
+      }
+
+      function encodeSharePayload(payloadObj) {
+        try {
+          const json = JSON.stringify(payloadObj);
+          const bytes = new TextEncoder().encode(json);
+          let binary = '';
+          for (let i = 0; i < bytes.length; i++) {
+            binary += String.fromCharCode(bytes[i]);
+          }
+          return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+        } catch (err) {
+          console.error('Failed to encode share payload:', err);
+          return '';
         }
       }
 
@@ -1386,6 +1566,10 @@
                 state.decks = state.decks.filter((d) => allowedSet.has(d.id));
                 state.cards = state.cards.filter((c) => allowedSet.has(c.deckId));
               }
+            }
+            if (isStudentMode) {
+              state.practiceDeckIds = new Set(state.decks.map((d) => d.id));
+              renderAll();
             }
             return true;
           } else if (isOwner && state.user?.email) {
@@ -2880,6 +3064,11 @@
       }
 
       function initMatchingBoard() {
+        if (state.matchingResetTimer) {
+          clearTimeout(state.matchingResetTimer);
+          state.matchingResetTimer = null;
+        }
+
         const cards = getPracticeCards();
         const validCards = cards.filter((c) => c.front && getCardDefinitions(c).length > 0);
         const shuffled = shuffleArray(validCards);
@@ -2889,33 +3078,71 @@
             : shuffled.slice(0, Math.min(state.matchingPairCount, shuffled.length));
 
         const tiles = [];
+        let pairCounter = 0;
+
         selected.forEach((card) => {
-          const defs = getCardDefinitions(card);
-          const defText = defs.map((d) => d.text).filter(Boolean).join(' • ');
-          tiles.push({
-            uid: `${card.id}_front`,
-            pairId: card.id,
-            kind: 'front',
-            text: card.front,
-            image: card.frontImage || '',
-            matched: false,
-            revealed: state.matchingStyle === 'faceup'
-          });
-          tiles.push({
-            uid: `${card.id}_back`,
-            pairId: card.id,
-            kind: 'back',
-            text: defText,
-            image: defs[0]?.image || '',
-            matched: false,
-            revealed: state.matchingStyle === 'faceup'
-          });
+          const defs = getCardDefinitions(card).filter((d) => d.text || d.image);
+          if (defs.length === 0) return;
+
+          const termKey = String(card.front || '').trim().toLowerCase();
+
+          if (state.matchingDifficulty === 'hard') {
+            // Hard Mode: create one Term tile for EVERY definition of the card,
+            // and allow any of those Term tiles to match with any Definition tile for that term.
+            defs.forEach((def, idx) => {
+              pairCounter += 1;
+              tiles.push({
+                uid: `${card.id}_front_${idx}`,
+                termKey,
+                kind: 'front',
+                text: card.front,
+                image: card.frontImage || '',
+                audio: card.frontAudio || '',
+                matched: false,
+                revealed: state.matchingStyle === 'faceup'
+              });
+              tiles.push({
+                uid: `${card.id}_back_${idx}`,
+                termKey,
+                kind: 'back',
+                text: def.text || '(Visual/Audio Definition)',
+                image: def.image || '',
+                audio: def.audio || '',
+                matched: false,
+                revealed: state.matchingStyle === 'faceup'
+              });
+            });
+          } else {
+            // Standard Mode: 1 Term tile + 1 combined Definition tile per card
+            pairCounter += 1;
+            const defText = defs.map((d) => d.text).filter(Boolean).join(' • ');
+            tiles.push({
+              uid: `${card.id}_front`,
+              termKey,
+              kind: 'front',
+              text: card.front,
+              image: card.frontImage || '',
+              audio: card.frontAudio || '',
+              matched: false,
+              revealed: state.matchingStyle === 'faceup'
+            });
+            tiles.push({
+              uid: `${card.id}_back`,
+              termKey,
+              kind: 'back',
+              text: defText || '(Visual/Audio Definition)',
+              image: defs[0]?.image || '',
+              audio: defs[0]?.audio || '',
+              matched: false,
+              revealed: state.matchingStyle === 'faceup'
+            });
+          }
         });
 
         state.matchingTiles = shuffleArray(tiles);
         state.matchingSelectedTileIds = [];
         state.matchingMatchedCount = 0;
-        state.matchingTotalPairs = selected.length;
+        state.matchingTotalPairs = pairCounter;
         state.matchingLocked = false;
         renderMatchingBoard();
       }
@@ -2927,6 +3154,8 @@
         const sizeAllBtn = document.getElementById('matchSizeAllBtn');
         const faceUpBtn = document.getElementById('matchStyleFaceUpBtn');
         const memoryBtn = document.getElementById('matchStyleMemoryBtn');
+        const diffStandardBtn = document.getElementById('matchDifficultyStandardBtn');
+        const diffHardBtn = document.getElementById('matchDifficultyHardBtn');
         const flipBackBtn = document.getElementById('flipBackMemoryTilesBtn');
 
         if (size6Btn && sizeAllBtn) {
@@ -2944,6 +3173,15 @@
             : 'px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900';
           memoryBtn.className = state.matchingStyle === 'memory'
             ? 'px-3 py-1.5 rounded-lg bg-white text-slate-900 shadow-2xs'
+            : 'px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900';
+        }
+
+        if (diffStandardBtn && diffHardBtn) {
+          diffStandardBtn.className = state.matchingDifficulty === 'standard'
+            ? 'px-3 py-1.5 rounded-lg bg-white text-slate-900 shadow-2xs'
+            : 'px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900';
+          diffHardBtn.className = state.matchingDifficulty === 'hard'
+            ? 'px-3 py-1.5 rounded-lg bg-[#EB5E25] text-white shadow-2xs'
             : 'px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900';
         }
 
@@ -2968,7 +3206,7 @@
 
             if (tile.matched) {
               return `
-                <div class="min-h-[120px] p-4 rounded-2xl bg-[#93A458]/15 border-2 border-[#93A458]/40 flex flex-col items-center justify-center text-center opacity-75">
+                <div class="min-h-[126px] p-4 rounded-2xl bg-[#93A458]/15 border-2 border-[#93A458]/40 flex flex-col items-center justify-center text-center opacity-75">
                   <span class="text-[10px] font-extrabold uppercase text-[#5b6830] mb-1">✓ Matched</span>
                   <p class="text-xs font-bold text-slate-700 line-clamp-3">${escapeHtml(tile.text)}</p>
                 </div>
@@ -2977,23 +3215,24 @@
 
             if (!isShown) {
               return `
-                <button type="button" data-tile-uid="${escapeHtml(tile.uid)}" class="min-h-[120px] p-4 rounded-2xl bg-gradient-to-br from-[#029AD7] to-[#00BFDF] hover:opacity-95 text-white font-display font-extrabold text-xl shadow-2xs flex items-center justify-center transition-transform active:scale-95">
+                <button type="button" data-tile-uid="${escapeHtml(tile.uid)}" class="min-h-[126px] p-4 rounded-2xl bg-gradient-to-br from-[#029AD7] to-[#00BFDF] hover:opacity-95 text-white font-display font-extrabold text-xl shadow-2xs flex items-center justify-center transition-transform active:scale-95">
                   ?
                 </button>
               `;
             }
 
+            // Neutral, identical card styling with NO "Term" or "Definition" labels
             return `
-              <button type="button" data-tile-uid="${escapeHtml(tile.uid)}" class="min-h-[120px] p-4 rounded-2xl border-2 text-center flex flex-col items-center justify-center gap-1.5 transition-all ${
+              <button type="button" data-tile-uid="${escapeHtml(tile.uid)}" class="min-h-[126px] p-4 rounded-2xl border-2 text-center flex flex-col items-center justify-center gap-1.5 transition-all ${
                 isSelected
                   ? 'bg-sky-50 border-[#029AD7] ring-2 ring-[#029AD7]/30 shadow-md'
-                  : tile.kind === 'front'
-                  ? 'bg-white border-sky-200 hover:border-[#029AD7]'
-                  : 'bg-amber-50/60 border-amber-200 hover:border-[#F1992C]'
+                  : 'bg-white border-slate-200 hover:border-[#029AD7]'
               }">
-                <span class="text-[10px] font-extrabold uppercase tracking-wider ${
-                  tile.kind === 'front' ? 'text-[#029AD7]' : 'text-[#F1992C]'
-                }">${tile.kind === 'front' ? 'Term' : 'Definition'}</span>
+                ${
+                  tile.image
+                    ? `<img src="${escapeHtml(tile.image)}" alt="" class="max-h-14 rounded-lg object-contain" />`
+                    : ''
+                }
                 <p class="text-xs sm:text-sm font-bold text-slate-800 line-clamp-4">${escapeHtml(tile.text)}</p>
               </button>
             `;
@@ -3006,9 +3245,28 @@
       }
 
       function handleMatchingTileClick(uid) {
-        if (state.matchingLocked) return;
         const tile = state.matchingTiles.find((t) => t.uid === uid);
-        if (!tile || tile.matched || state.matchingSelectedTileIds.includes(uid)) return;
+        if (!tile || tile.matched) return;
+
+        // If 2 unmatched tiles are currently waiting to flip back, clicking a new card
+        // immediately flips those unmatched cards back to hidden and starts the new selection.
+        if (state.matchingLocked && state.matchingSelectedTileIds.length === 2) {
+          if (state.matchingSelectedTileIds.includes(uid)) return;
+          if (state.matchingResetTimer) {
+            clearTimeout(state.matchingResetTimer);
+            state.matchingResetTimer = null;
+          }
+          if (state.matchingStyle === 'memory') {
+            state.matchingSelectedTileIds.forEach((prevId) => {
+              const prevTile = state.matchingTiles.find((t) => t.uid === prevId);
+              if (prevTile && !prevTile.matched) prevTile.revealed = false;
+            });
+          }
+          state.matchingSelectedTileIds = [];
+          state.matchingLocked = false;
+        }
+
+        if (state.matchingLocked || state.matchingSelectedTileIds.includes(uid)) return;
 
         tile.revealed = true;
         state.matchingSelectedTileIds.push(uid);
@@ -3019,7 +3277,8 @@
           const first = state.matchingTiles.find((t) => t.uid === firstId);
           const second = state.matchingTiles.find((t) => t.uid === secondId);
 
-          if (first && second && first.pairId === second.pairId && first.kind !== second.kind) {
+          // Matches whenever one tile is a front term and the other is a back definition for the same word
+          if (first && second && first.termKey === second.termKey && first.kind !== second.kind) {
             first.matched = true;
             second.matched = true;
             state.matchingMatchedCount += 1;
@@ -3030,15 +3289,17 @@
             }
           } else {
             state.matchingLocked = true;
-            setTimeout(() => {
+            const delayMs = state.matchingStyle === 'memory' ? 4000 : 850;
+            state.matchingResetTimer = setTimeout(() => {
               if (state.matchingStyle === 'memory') {
                 if (first && !first.matched) first.revealed = false;
                 if (second && !second.matched) second.revealed = false;
               }
               state.matchingSelectedTileIds = [];
               state.matchingLocked = false;
+              state.matchingResetTimer = null;
               renderMatchingBoard();
-            }, 850);
+            }, delayMs);
           }
         }
       }
@@ -4549,7 +4810,20 @@
           state.matchingStyle = 'memory';
           initMatchingBoard();
         });
+        document.getElementById('matchDifficultyStandardBtn')?.addEventListener('click', () => {
+          state.matchingDifficulty = 'standard';
+          initMatchingBoard();
+        });
+        document.getElementById('matchDifficultyHardBtn')?.addEventListener('click', () => {
+          state.matchingDifficulty = 'hard';
+          initMatchingBoard();
+        });
         document.getElementById('flipBackMemoryTilesBtn')?.addEventListener('click', () => {
+          if (state.matchingResetTimer) {
+            clearTimeout(state.matchingResetTimer);
+            state.matchingResetTimer = null;
+          }
+          state.matchingLocked = false;
           state.matchingTiles.forEach((t) => {
             if (!t.matched) t.revealed = false;
           });
@@ -4661,124 +4935,151 @@
           const url = URL.createObjectURL(blob);
           const a = document.createElement('a');
           a.href = url;
-          a.download = 'student-flashcard-pack.json';
+          a.download = 'student-flashcards-pack.json';
           a.click();
           URL.revokeObjectURL(url);
         });
 
-        // Cloud Account & Firebase Auth Modal
-        const showAuthMessage = (errText = '', successText = '') => {
-          const errBox = document.getElementById('cloudAuthErrorBox');
-          const okBox = document.getElementById('cloudAuthSuccessBox');
-          if (errBox) {
-            errBox.textContent = errText;
-            errBox.classList.toggle('hidden', !errText);
-          }
-          if (okBox) {
-            okBox.textContent = successText;
-            okBox.classList.toggle('hidden', !successText);
-          }
-        };
-
+        // Cloud Account Modal
         document.getElementById('openCloudAccountBtn')?.addEventListener('click', () => {
-          showAuthMessage('', '');
-          updateCloudSyncUI();
+          document.getElementById('cloudAuthErrorBox')?.classList.add('hidden');
+          document.getElementById('cloudAuthSuccessBox')?.classList.add('hidden');
           document.getElementById('cloudAccountModal')?.classList.remove('hidden');
         });
         document.getElementById('closeCloudModalBtn')?.addEventListener('click', () => {
           document.getElementById('cloudAccountModal')?.classList.add('hidden');
         });
-
         document.getElementById('cloudSignInBtn')?.addEventListener('click', async () => {
           const email = (document.getElementById('cloudEmailInput')?.value || '').trim();
           const password = document.getElementById('cloudPasswordInput')?.value || '';
+          const errBox = document.getElementById('cloudAuthErrorBox');
+          const okBox = document.getElementById('cloudAuthSuccessBox');
+          okBox?.classList.add('hidden');
           if (!email || !password) {
-            showAuthMessage('Please enter both your email and password.');
+            if (errBox) {
+              errBox.textContent = 'Please enter your teacher email and password.';
+              errBox.classList.remove('hidden');
+            }
             return;
           }
           if (!auth) {
-            showAuthMessage('Firebase is still initializing. Please try again in a moment.');
+            if (errBox) {
+              errBox.textContent = 'Cloud service is currently unavailable. Please refresh and try again.';
+              errBox.classList.remove('hidden');
+            }
             return;
           }
           try {
-            showAuthMessage('', '');
-            await setPersistence(auth, browserLocalPersistence).catch(() => {});
             await signInWithEmailAndPassword(auth, email, password);
+            errBox?.classList.add('hidden');
             document.getElementById('cloudAccountModal')?.classList.add('hidden');
-            showToast(`Signed in as ${email}`);
+            showToast('Signed in to Teacher Cloud');
           } catch (err) {
-            showAuthMessage(err.message || 'Sign in failed. Check your email and password.');
+            if (errBox) {
+              errBox.textContent = err?.message || 'Sign in failed';
+              errBox.classList.remove('hidden');
+            }
           }
         });
-
         document.getElementById('cloudRegisterBtn')?.addEventListener('click', async () => {
           const email = (document.getElementById('cloudEmailInput')?.value || '').trim();
           const password = document.getElementById('cloudPasswordInput')?.value || '';
+          const errBox = document.getElementById('cloudAuthErrorBox');
+          const okBox = document.getElementById('cloudAuthSuccessBox');
+          okBox?.classList.add('hidden');
           if (!email || password.length < 6) {
-            showAuthMessage('Enter a valid email and a password of at least 6 characters.');
+            if (errBox) {
+              errBox.textContent = 'Enter a valid email and a password of at least 6 characters.';
+              errBox.classList.remove('hidden');
+            }
             return;
           }
           if (!auth) {
-            showAuthMessage('Firebase is still initializing. Please try again in a moment.');
+            if (errBox) {
+              errBox.textContent = 'Cloud service is currently unavailable. Please refresh and try again.';
+              errBox.classList.remove('hidden');
+            }
             return;
           }
           try {
-            showAuthMessage('', '');
-            await setPersistence(auth, browserLocalPersistence).catch(() => {});
             const cred = await createUserWithEmailAndPassword(auth, email, password);
             state.user = cred.user;
             await saveWorkspaceToCloud();
+            errBox?.classList.add('hidden');
             document.getElementById('cloudAccountModal')?.classList.add('hidden');
-            showToast('Teacher account created & workspace synced!');
+            showToast('Account created & decks synced!');
           } catch (err) {
-            showAuthMessage(err.message || 'Could not create account.');
+            if (errBox) {
+              errBox.textContent = err?.message || 'Account creation failed';
+              errBox.classList.remove('hidden');
+            }
           }
         });
-
         document.getElementById('cloudForgotPasswordBtn')?.addEventListener('click', async () => {
           const email = (document.getElementById('cloudEmailInput')?.value || '').trim();
+          const errBox = document.getElementById('cloudAuthErrorBox');
+          const okBox = document.getElementById('cloudAuthSuccessBox');
+          errBox?.classList.add('hidden');
+          okBox?.classList.add('hidden');
+
           if (!email) {
-            showAuthMessage('Enter your email address above first so we know where to send the recovery link.');
+            if (errBox) {
+              errBox.textContent = 'Enter your teacher email address above first, then click Forgot password.';
+              errBox.classList.remove('hidden');
+            }
             return;
           }
           if (!auth) {
-            showAuthMessage('Firebase Auth is not connected.');
+            if (errBox) {
+              errBox.textContent = 'Password recovery email is unavailable right now.';
+              errBox.classList.remove('hidden');
+            }
             return;
           }
           try {
             await sendPasswordResetEmail(auth, email);
-            showAuthMessage('', `Recovery email sent to ${email}! Check your inbox and spam folder.`);
+            if (okBox) {
+              okBox.textContent = `Recovery email sent to ${email}! Check your inbox (and spam folder) for the password reset link.`;
+              okBox.classList.remove('hidden');
+            }
+            showToast('Password recovery email sent');
           } catch (err) {
-            showAuthMessage(err.message || 'Could not send password recovery email.');
+            if (errBox) {
+              errBox.textContent = err?.message || 'Could not send recovery email.';
+              errBox.classList.remove('hidden');
+            }
           }
         });
-
         document.getElementById('cloudGuestSyncBtn')?.addEventListener('click', async () => {
-          if (!auth) return;
+          const errBox = document.getElementById('cloudAuthErrorBox');
+          if (!auth) {
+            if (errBox) {
+              errBox.textContent = 'Guest cloud sync is unavailable right now.';
+              errBox.classList.remove('hidden');
+            }
+            return;
+          }
           try {
-            const cred = await signInAnonymously(auth);
-            state.user = cred.user;
-            await saveWorkspaceToCloud();
+            await signInAnonymously(auth);
             document.getElementById('cloudAccountModal')?.classList.add('hidden');
-            showToast('Connected with Guest Cloud ID');
+            showToast('Guest Cloud ID activated');
           } catch (err) {
-            showAuthMessage(err.message || 'Guest sign-in failed.');
+            if (errBox) {
+              errBox.textContent = err?.message || 'Could not start guest session.';
+              errBox.classList.remove('hidden');
+            }
           }
         });
-
-        document.getElementById('forceCloudPushBtn')?.addEventListener('click', async () => {
-          await saveWorkspaceToCloud();
-          showToast('Workspace synced to Firebase!');
-        });
-
+        document.getElementById('forceCloudPushBtn')?.addEventListener('click', triggerManualCloudSave);
         document.getElementById('cloudSignOutBtn')?.addEventListener('click', async () => {
-          if (auth) await signOut(auth);
+          if (auth) await signOut(auth).catch(() => {});
           state.user = null;
           state.decks = [];
           state.cards = [];
           state.publishedLinks = [];
           state.practiceDeckIds.clear();
           state.selectedDeckId = 'ALL';
+          state.selectedTagFilter = '';
           updateCloudSyncUI();
           renderAll();
           showToast('Signed out');
@@ -4786,45 +5087,58 @@
       }
 
       /* --------------------------------------------------------------------------
-         13. BOOTSTRAP APPLICATION
+         13. INITIALIZATION BOOTSTRAP
       -------------------------------------------------------------------------- */
       async function bootstrap() {
-        bindEvents();
-        await initFirebaseBackend();
+        // Configure Student Read-Only Mode UI if launched via ?mode=student
+        if (isStudentMode) {
+          document.getElementById('modeSwitcherPill')?.classList.add('hidden');
+          document.getElementById('openPublishModalBtn')?.classList.add('hidden');
+          document.getElementById('switchToLinksBtn')?.classList.add('hidden');
+          document.getElementById('openCsvModalBtn')?.classList.add('hidden');
+          document.getElementById('openCloudAccountBtn')?.classList.add('hidden');
+          document.getElementById('headerSaveCloudBtn')?.classList.add('hidden');
+          document.getElementById('sidebarNewDeckBtn')?.classList.add('hidden');
+          document.getElementById('sidebarBackupFooter')?.classList.add('hidden');
+          document.getElementById('teacherStudioView')?.classList.add('hidden');
+          document.getElementById('publishedLinksView')?.classList.add('hidden');
 
-        // Check if opened via shared student link (#pack=... or ?teacher=...)
+          const roleBadge = document.getElementById('roleBadge');
+          const subtitle = document.getElementById('headerSubtitle');
+          if (roleBadge) {
+            roleBadge.textContent = 'Student Practice Mode';
+            roleBadge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#93A458]/20 text-[#5b6830] border border-[#93A458]/40';
+          }
+          if (subtitle) {
+            subtitle.textContent = 'Flip cards, play Matching & Memory, or take the Spelling Test';
+          }
+        }
+
+        bindEvents();
+
+        // Check if student opened a self-contained #pack= URL
         const hash = window.location.hash || '';
         if (hash.startsWith('#pack=')) {
-          const decoded = decodeSharePayload(hash.slice(6));
+          const decoded = decodeSharePayload(hash.slice('#pack='.length));
           if (decoded && Array.isArray(decoded.decks)) {
             state.decks = decoded.decks;
             state.cards = Array.isArray(decoded.cards) ? decoded.cards : [];
             if (decoded.form) state.googleFormUrl = decoded.form;
           }
-        } else if (cloudTeacherUidParam) {
+        }
+
+        const firebaseReady = await initFirebaseBackend();
+        if (firebaseReady && isStudentMode && cloudTeacherUidParam) {
           await loadTeacherCloudData(cloudTeacherUidParam);
         }
 
         state.practiceDeckIds = new Set(state.decks.map((d) => d.id));
+        state.publishSelectedDeckIds = new Set(state.decks.map((d) => d.id));
 
-        if (isStudentMode) {
-          document.getElementById('roleBadge').textContent = 'Student Practice';
-          document.getElementById('headerSubtitle').textContent = 'Practice flashcards, matching games, and spelling tests';
-          document.getElementById('modeSwitcherPill')?.classList.add('hidden');
-          document.getElementById('openCsvModalBtn')?.classList.add('hidden');
-          document.getElementById('headerSaveCloudBtn')?.classList.add('hidden');
-          document.getElementById('openPublishModalBtn')?.classList.add('hidden');
-          document.getElementById('switchToLinksBtn')?.classList.add('hidden');
-          document.getElementById('openCloudAccountBtn')?.classList.add('hidden');
-          document.getElementById('sidebarNewDeckBtn')?.classList.add('hidden');
-          document.getElementById('sidebarBackupFooter')?.classList.add('hidden');
-          switchMainView('practice');
-        } else {
-          switchMainView('studio');
-        }
+        switchMainView(isStudentMode ? 'practice' : 'studio');
       }
 
-      window.addEventListener('DOMContentLoaded', bootstrap);
+      bootstrap();
     })();
   </script>
 </body>
