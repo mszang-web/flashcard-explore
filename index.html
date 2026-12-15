@@ -588,16 +588,25 @@
         </div>
 
         <div class="space-y-2.5">
-          <label class="block text-xs font-bold uppercase tracking-wider text-slate-500">Deck Color</label>
+          <div class="flex items-center justify-between">
+            <label class="block text-xs font-bold uppercase tracking-wider text-slate-500">Deck Color</label>
+            <label for="deckCustomColorInput" class="inline-flex items-center gap-1.5 text-xs font-bold text-[#029AD7] hover:underline cursor-pointer">
+              <span>Custom Color:</span>
+              <input id="deckCustomColorInput" type="color" value="#029AD7" class="w-6 h-6 rounded-md border border-slate-200 cursor-pointer bg-transparent p-0" title="Choose custom deck color" />
+            </label>
+          </div>
           <div id="deckColorSwatches" class="flex flex-wrap gap-2"></div>
         </div>
 
-        <!-- Collaborators Section (Shown only when editing an existing deck & signed into Cloud) -->
-        <div id="deckCollaboratorsSection" class="hidden pt-3 border-t border-slate-100 space-y-2.5">
-          <label class="block text-xs font-bold uppercase tracking-wider text-slate-500">Invite Collaborators to This Deck</label>
+        <!-- Collaborators Section -->
+        <div id="deckCollaboratorsSection" class="pt-3 border-t border-slate-100 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <label for="deckCollabEmailInput" class="block text-xs font-bold uppercase tracking-wider text-slate-500">Invite Collaborators</label>
+            <span class="text-[11px] font-medium text-slate-400">Co-teachers can edit this deck</span>
+          </div>
           <div class="flex gap-2">
             <input id="deckCollabEmailInput" type="email" placeholder="co-teacher@school.org" class="flex-1 px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#029AD7]" />
-            <button id="addDeckCollabBtn" type="button" class="px-3.5 py-2 rounded-xl bg-slate-900 text-white font-bold text-xs">Invite</button>
+            <button id="addDeckCollabBtn" type="button" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs transition-colors">Invite</button>
           </div>
           <div id="deckCollabList" class="flex flex-wrap gap-1.5"></div>
         </div>
@@ -857,7 +866,10 @@
       getDocs,
       setDoc,
       deleteDoc,
-      collection
+      collection,
+      query,
+      where,
+      collectionGroup
     } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     (() => {
@@ -913,6 +925,7 @@
         draggedDeckId: null,
         editingCardId: null,
         editingDeckId: null,
+        editingDeckCollaborators: [],
         selectedDeckColor: DECK_COLORS[0].hex,
         inlineNewDeckColor: DECK_COLORS[0].hex,
         publishSelectedDeckIds: new Set(),
@@ -1148,12 +1161,17 @@
           const uid = state.user.uid;
           updateCloudSyncUI('saving');
 
+          const ownedDecks = state.decks.filter((d) => !d.sharedOwnerUid || d.sharedOwnerUid === uid);
+          const ownedDeckIds = new Set(ownedDecks.map((d) => d.id));
+          const ownedCards = state.cards.filter((c) => ownedDeckIds.has(c.deckId));
+          const sharedDecks = state.decks.filter((d) => d.sharedOwnerUid && d.sharedOwnerUid !== uid);
+
           const metaPayload = {
             schemaVersion: 2,
             publishedLinks: state.publishedLinks,
             googleFormUrl: state.googleFormUrl || '',
-            deckIds: state.decks.map((d) => d.id),
-            cardIds: state.cards.map((c) => c.id),
+            deckIds: ownedDecks.map((d) => d.id),
+            cardIds: ownedCards.map((c) => c.id),
             updatedAt: Date.now()
           };
 
@@ -1166,23 +1184,30 @@
               setDoc(publicMetaRef, metaPayload)
             ]);
 
-            // 2. Write each deck as its own document (prevents 1MB single-document limit)
+            // 2. Write each owned deck as its own document (with normalized lowercase collaborators)
             const privateDecksCol = collection(db, 'artifacts', appId, 'users', uid, 'flashcardDecks');
             const publicDecksCol = collection(db, 'artifacts', appId, 'public', 'data', 'teacherWorkspaces', uid, 'decks');
             await Promise.all(
-              state.decks.map((deck) =>
-                Promise.all([
-                  setDoc(doc(privateDecksCol, deck.id), deck),
-                  setDoc(doc(publicDecksCol, deck.id), deck)
-                ])
-              )
+              ownedDecks.map((deck) => {
+                const normalizedDeck = {
+                  ...deck,
+                  ownerUid: uid,
+                  collaborators: Array.isArray(deck.collaborators)
+                    ? deck.collaborators.map((e) => String(e).trim().toLowerCase()).filter(Boolean)
+                    : []
+                };
+                return Promise.all([
+                  setDoc(doc(privateDecksCol, deck.id), normalizedDeck),
+                  setDoc(doc(publicDecksCol, deck.id), normalizedDeck)
+                ]);
+              })
             );
 
-            // 3. Write each flashcard as its own document so audio/images fit safely
+            // 3. Write each owned flashcard as its own document
             const privateCardsCol = collection(db, 'artifacts', appId, 'users', uid, 'flashcardCards');
             const publicCardsCol = collection(db, 'artifacts', appId, 'public', 'data', 'teacherWorkspaces', uid, 'cards');
             await Promise.all(
-              state.cards.map((card) =>
+              ownedCards.map((card) =>
                 Promise.all([
                   setDoc(doc(privateCardsCol, card.id), card),
                   setDoc(doc(publicCardsCol, card.id), card)
@@ -1190,9 +1215,25 @@
               )
             );
 
-            // 4. Clean up deleted deck/card documents in Firestore
-            const activeDeckSet = new Set(state.decks.map((d) => d.id));
-            const activeCardSet = new Set(state.cards.map((c) => c.id));
+            // 4. Sync any updates made to shared collaborator decks back to the original owner's deck & cards
+            for (const sDeck of sharedDecks) {
+              const ownerUid = sDeck.sharedOwnerUid;
+              const sCards = state.cards.filter((c) => c.deckId === sDeck.id);
+              const { sharedOwnerUid, ...cleanDeck } = sDeck;
+              try {
+                await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'teacherWorkspaces', ownerUid, 'decks', sDeck.id), cleanDeck);
+                await Promise.all(
+                  sCards.map((c) =>
+                    setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'teacherWorkspaces', ownerUid, 'cards', c.id), c)
+                  )
+                );
+              } catch (collabErr) {
+                console.warn('Could not sync collaborator edits to owner deck:', collabErr);
+              }
+            }
+
+            // 5. Clean up deleted owned deck/card documents in Firestore
+            const activeCardSet = new Set(ownedCards.map((c) => c.id));
             const [existingDecksSnap, existingCardsSnap] = await Promise.all([
               getDocs(privateDecksCol),
               getDocs(privateCardsCol)
@@ -1200,7 +1241,7 @@
 
             const cleanupOps = [];
             existingDecksSnap.forEach((docSnap) => {
-              if (!activeDeckSet.has(docSnap.id)) {
+              if (!ownedDeckIds.has(docSnap.id)) {
                 cleanupOps.push(deleteDoc(doc(privateDecksCol, docSnap.id)));
                 cleanupOps.push(deleteDoc(doc(publicDecksCol, docSnap.id)));
               }
@@ -1237,6 +1278,40 @@
         });
 
         return pendingSavePromise;
+      }
+
+      async function loadSharedCollaboratorDecks(userEmail) {
+        if (!db || !userEmail || isStudentMode) return;
+        const normalizedEmail = userEmail.trim().toLowerCase();
+        try {
+          const sharedQuery = query(
+            collectionGroup(db, 'decks'),
+            where('collaborators', 'array-contains', normalizedEmail)
+          );
+          const snap = await getDocs(sharedQuery);
+          for (const deckDoc of snap.docs) {
+            const dData = deckDoc.data();
+            const ownerUid = dData.ownerUid || deckDoc.ref.parent?.parent?.id;
+            if (!ownerUid || (state.user && ownerUid === state.user.uid)) continue;
+            if (state.decks.some((existing) => existing.id === dData.id)) continue;
+
+            state.decks.push({
+              ...dData,
+              sharedOwnerUid: ownerUid
+            });
+
+            const ownerCardsCol = collection(db, 'artifacts', appId, 'public', 'data', 'teacherWorkspaces', ownerUid, 'cards');
+            const ownerCardsSnap = await getDocs(query(ownerCardsCol, where('deckId', '==', dData.id)));
+            ownerCardsSnap.forEach((cDoc) => {
+              const cData = cDoc.data();
+              if (!state.cards.some((existing) => existing.id === cData.id)) {
+                state.cards.push(cData);
+              }
+            });
+          }
+        } catch (err) {
+          console.warn('Shared collaborator decks lookup skipped or requires index:', err);
+        }
       }
 
       async function loadTeacherCloudData(uid) {
@@ -1301,6 +1376,10 @@
               state.cards = data.cards;
             }
 
+            if (isOwner && state.user?.email) {
+              await loadSharedCollaboratorDecks(state.user.email);
+            }
+
             if (isStudentMode && allowedDecksParam) {
               const allowedSet = new Set(allowedDecksParam.split(',').filter(Boolean));
               if (allowedSet.size > 0) {
@@ -1309,6 +1388,9 @@
               }
             }
             return true;
+          } else if (isOwner && state.user?.email) {
+            await loadSharedCollaboratorDecks(state.user.email);
+            return state.decks.length > 0;
           }
         } catch (err) {
           console.warn('Could not load cloud workspace:', err);
@@ -1467,6 +1549,8 @@
           .map((deck) => {
             const count = state.cards.filter((c) => c.deckId === deck.id).length;
             const folders = getDeckFolders(deck);
+            const collabCount = Array.isArray(deck.collaborators) ? deck.collaborators.length : 0;
+            const isSharedWithMe = Boolean(deck.sharedOwnerUid);
             const isSelectedStudio = !isPracticeOrStudent && state.selectedDeckId === deck.id;
             const isCheckedStudent = isPracticeOrStudent && state.practiceDeckIds.has(deck.id);
 
@@ -1487,7 +1571,10 @@
                       : `<span class="w-3.5 h-3.5 rounded-full shrink-0 shadow-2xs" style="background-color: ${escapeHtml(deck.color || '#029AD7')}"></span>`
                   }
                   <div class="min-w-0 flex-1">
-                    <div class="font-bold text-xs truncate">${escapeHtml(deck.name)}</div>
+                    <div class="font-bold text-xs truncate flex items-center gap-1">
+                      <span class="truncate">${escapeHtml(deck.name)}</span>
+                      ${isSharedWithMe ? '<span title="Shared with you" class="text-[10px] px-1.5 py-0.2 rounded bg-sky-100 text-[#029AD7] shrink-0">Shared</span>' : collabCount > 0 ? `<span title="Shared with ${collabCount} collaborator(s)" class="text-[10px] text-[#029AD7] shrink-0">👥</span>` : ''}
+                    </div>
                     ${
                       folders.length > 0
                         ? `<div class="text-[10px] text-[#958E8C] truncate">📁 ${escapeHtml(folders.join(', '))}</div>`
@@ -1598,9 +1685,14 @@
           if (editDeckBtn) editDeckBtn.classList.remove('hidden');
           if (tagsRow) {
             const folders = getDeckFolders(activeDeck);
-            tagsRow.innerHTML = folders
+            const collabs = Array.isArray(activeDeck.collaborators) ? activeDeck.collaborators : [];
+            const folderHtml = folders
               .map((f) => `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#F1992C]/15 text-[#b56d14] border border-[#F1992C]/30">📁 ${escapeHtml(f)}</span>`)
               .join('');
+            const collabHtml = collabs.length > 0
+              ? `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-50 text-[#029AD7] border border-sky-200">👥 ${collabs.length} collaborator${collabs.length === 1 ? '' : 's'}</span>`
+              : '';
+            tagsRow.innerHTML = folderHtml + collabHtml;
           }
         } else {
           if (titleEl) titleEl.textContent = state.selectedTagFilter ? `Folder: ${state.selectedTagFilter}` : 'All Decks & Folders';
@@ -3274,6 +3366,37 @@
         });
       }
 
+      function renderDeckCollaboratorsList() {
+        const listEl = document.getElementById('deckCollabList');
+        if (!listEl) return;
+
+        if (!state.editingDeckCollaborators || state.editingDeckCollaborators.length === 0) {
+          listEl.innerHTML = `<p class="text-[11px] text-slate-400 italic">No collaborators invited yet.</p>`;
+          return;
+        }
+
+        listEl.innerHTML = state.editingDeckCollaborators
+          .map(
+            (email) => `
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-sky-50 border border-sky-200 text-xs font-semibold text-[#029AD7]">
+              <span>${escapeHtml(email)}</span>
+              <button type="button" data-remove-collab="${escapeHtml(email)}" class="text-slate-400 hover:text-[#EB5E25] font-bold leading-none" title="Remove collaborator">&times;</button>
+            </span>
+          `
+          )
+          .join('');
+
+        listEl.querySelectorAll('[data-remove-collab]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const targetEmail = btn.getAttribute('data-remove-collab');
+            state.editingDeckCollaborators = state.editingDeckCollaborators.filter(
+              (e) => e.toLowerCase() !== String(targetEmail).toLowerCase()
+            );
+            renderDeckCollaboratorsList();
+          });
+        });
+      }
+
       function openDeckModal(deckId = null) {
         state.editingDeckId = deckId;
         const modal = document.getElementById('deckModal');
@@ -3281,11 +3404,12 @@
         const nameInput = document.getElementById('deckNameInput');
         const descInput = document.getElementById('deckDescInput');
         const tagsInput = document.getElementById('deckTagsInput');
+        const collabEmailInput = document.getElementById('deckCollabEmailInput');
         const deleteBtn = document.getElementById('deleteDeckBtn');
         const suggestionsEl = document.getElementById('existingTagsSuggestions');
 
         const existingDeck = deckId ? getDeckById(deckId) : null;
-        if (titleEl) titleEl.textContent = existingDeck ? 'Edit Deck & Folder' : 'Create New Deck';
+        if (titleEl) titleEl.textContent = existingDeck ? 'Edit Deck, Folder & Collaborators' : 'Create New Deck';
         if (nameInput) nameInput.value = existingDeck ? existingDeck.name : '';
         if (descInput) descInput.value = existingDeck ? existingDeck.description || '' : '';
         if (tagsInput) {
@@ -3293,11 +3417,17 @@
             ? getDeckFolders(existingDeck).join(', ')
             : state.selectedTagFilter || '';
         }
+        if (collabEmailInput) collabEmailInput.value = '';
+        state.editingDeckCollaborators = existingDeck && Array.isArray(existingDeck.collaborators)
+          ? [...existingDeck.collaborators]
+          : [];
         state.selectedDeckColor = existingDeck ? existingDeck.color || DECK_COLORS[0].hex : DECK_COLORS[0].hex;
 
         if (deleteBtn) {
           deleteBtn.classList.toggle('hidden', !existingDeck);
         }
+
+        renderDeckCollaboratorsList();
 
         if (suggestionsEl) {
           const allFolders = getAllUniqueTags();
@@ -3324,7 +3454,11 @@
 
         renderColorSwatches('deckColorSwatches', state.selectedDeckColor, (hex) => {
           state.selectedDeckColor = hex;
+          const customPicker = document.getElementById('deckCustomColorInput');
+          if (customPicker) customPicker.value = hex;
         });
+        const customColorPicker = document.getElementById('deckCustomColorInput');
+        if (customColorPicker) customColorPicker.value = state.selectedDeckColor;
 
         if (modal) modal.classList.remove('hidden');
         if (nameInput) setTimeout(() => nameInput.focus(), 50);
@@ -3609,6 +3743,41 @@
         document.getElementById('editActiveDeckBtn')?.addEventListener('click', () => {
           if (state.selectedDeckId !== 'ALL') openDeckModal(state.selectedDeckId);
         });
+        document.getElementById('deckCustomColorInput')?.addEventListener('input', (e) => {
+          const hex = e.target.value;
+          state.selectedDeckColor = hex;
+          renderColorSwatches('deckColorSwatches', hex, (chosenHex) => {
+            state.selectedDeckColor = chosenHex;
+            e.target.value = chosenHex;
+          });
+        });
+
+        // Deck Modal Collaborators Invite
+        const addCollaboratorFromInput = () => {
+          const inp = document.getElementById('deckCollabEmailInput');
+          const email = (inp?.value || '').trim().toLowerCase();
+          if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+            showToast('Please enter a valid collaborator email address');
+            return;
+          }
+          if (state.user?.email && email === state.user.email.trim().toLowerCase()) {
+            showToast('You are already the owner of this deck');
+            return;
+          }
+          if (!state.editingDeckCollaborators.some((e) => e.toLowerCase() === email)) {
+            state.editingDeckCollaborators.push(email);
+            renderDeckCollaboratorsList();
+          }
+          if (inp) inp.value = '';
+        };
+
+        document.getElementById('addDeckCollabBtn')?.addEventListener('click', addCollaboratorFromInput);
+        document.getElementById('deckCollabEmailInput')?.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            addCollaboratorFromInput();
+          }
+        });
 
         // Deck Modal Save / Cancel / Delete
         document.getElementById('closeDeckModalBtn')?.addEventListener('click', () => {
@@ -3628,6 +3797,7 @@
             .split(',')
             .map((s) => s.trim())
             .filter(Boolean);
+          const collaborators = [...state.editingDeckCollaborators];
 
           if (state.editingDeckId) {
             const deck = getDeckById(state.editingDeckId);
@@ -3636,6 +3806,7 @@
               deck.description = description;
               deck.color = state.selectedDeckColor;
               deck.folders = folders;
+              deck.collaborators = collaborators;
             }
             showToast('Deck updated');
           } else {
@@ -3645,7 +3816,7 @@
               description,
               color: state.selectedDeckColor,
               folders,
-              collaborators: []
+              collaborators
             };
             state.decks.push(newDeck);
             state.selectedDeckId = newDeck.id;
@@ -3834,7 +4005,7 @@
         });
         document.getElementById('downloadCsvTemplateBtn')?.addEventListener('click', () => {
           const sample =
-            'deck,front_word,back_word_1,back_word_2\nMultiple Meaning Words,Bark,The tough outer covering of a tree trunk,The sharp explosive cry of a dog\nMultiple Meaning Words,Bat,A flying nocturnal mammal,A wooden or metal club used to hit a ball';
+            'deck,front_word,back_word_1,back_word_2\nMultiple Meaning Words,Bark,The tough outer covering of a tree trunk,The sharp explosive cry of a dog\nMultiple Meaning Words,Bat,A flying nocturnal mammal,A wooden or metal club used to hit a ball in sports';
           const blob = new Blob([sample], { type: 'text/csv;charset=utf-8;' });
           const url = URL.createObjectURL(blob);
           const a = document.createElement('a');
