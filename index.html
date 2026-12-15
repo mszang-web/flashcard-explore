@@ -1589,11 +1589,16 @@
           const freshCards = [];
           ownerCardsSnap.forEach((cDoc) => {
             const cData = cDoc.data();
-            if (cData.deckId === dData.id) {
-              freshCards.push(cData);
+            if (cData && cData.deckId === dData.id) {
+              freshCards.push({ ...cData, id: cData.id || cDoc.id });
             }
           });
-          state.cards = state.cards.filter((c) => c.deckId !== dData.id).concat(freshCards);
+          // Only overwrite cards for this shared deck if Firestore actually returned cards
+          // (or if we had none locally yet), preventing accidental card loss on transient read glitches
+          const existingDeckCards = state.cards.filter((c) => c.deckId === dData.id);
+          if (freshCards.length > 0 || existingDeckCards.length === 0) {
+            state.cards = state.cards.filter((c) => c.deckId !== dData.id).concat(freshCards);
+          }
           return true;
         } catch (err) {
           console.warn('Could not load shared deck from owner:', err);
@@ -2105,8 +2110,17 @@
         `;
 
         document.getElementById('toggleSidebarMyDecksBtn')?.addEventListener('click', () => {
-          state.sidebarMyDecksCollapsed = !state.sidebarMyDecksCollapsed;
-          renderSidebar();
+          // If viewing a shared deck or filtered view, clicking "My Decks" returns to All Decks & Folders
+          const activeDeck = state.selectedDeckId !== 'ALL' ? getDeckById(state.selectedDeckId) : null;
+          if (activeDeck?.sharedOwnerUid || state.selectedDeckId !== 'ALL' || state.selectedTagFilter) {
+            state.sidebarMyDecksCollapsed = false;
+            state.selectedDeckId = 'ALL';
+            state.selectedTagFilter = '';
+            renderAll();
+          } else {
+            state.sidebarMyDecksCollapsed = !state.sidebarMyDecksCollapsed;
+            renderSidebar();
+          }
         });
 
         document.getElementById('toggleSidebarSharedDecksBtn')?.addEventListener('click', () => {
@@ -2188,7 +2202,7 @@
 
         listContainer.querySelectorAll('[data-deck-item]').forEach((el) => {
           const deckId = el.getAttribute('data-deck-item');
-          el.addEventListener('click', () => {
+          el.addEventListener('click', async () => {
             if (isPracticeOrStudent) {
               if (state.practiceDeckIds.has(deckId)) {
                 state.practiceDeckIds.delete(deckId);
@@ -2202,6 +2216,16 @@
             } else {
               state.selectedDeckId = deckId;
               renderAll();
+              // If this is a shared deck and its cards aren't loaded in memory yet, fetch them from the owner
+              const clickedDeck = getDeckById(deckId);
+              if (clickedDeck?.sharedOwnerUid && state.cards.filter((c) => c.deckId === deckId).length === 0) {
+                const fetched = await fetchSingleSharedDeckFromOwner(
+                  clickedDeck.sharedOwnerUid,
+                  deckId,
+                  state.user?.email || ''
+                );
+                if (fetched) renderAll();
+              }
             }
             closeMobileSidebar();
           });
@@ -4694,8 +4718,11 @@
         }
         if (linksBtn) {
           if (isPracticeOrStudent) {
-            linksBtn.className = 'hidden items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-orange-50 text-slate-700 hover:text-[#EB5E25] border border-slate-200 font-bold text-xs shadow-2xs transition-all';
+            linksBtn.classList.add('hidden');
+            linksBtn.classList.remove('inline-flex');
           } else {
+            linksBtn.classList.remove('hidden');
+            linksBtn.classList.add('inline-flex');
             linksBtn.className = state.activeView === 'links'
               ? 'inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#EB5E25] text-white font-bold text-xs shadow-2xs transition-all'
               : 'inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-orange-50 text-slate-700 hover:text-[#EB5E25] border border-slate-200 font-bold text-xs shadow-2xs transition-all';
