@@ -1564,6 +1564,7 @@
           const deckSnap = await getDoc(deckRef);
           if (!deckSnap.exists()) return false;
           const dData = deckSnap.data();
+          const resolvedDeckId = dData.id || deckId;
 
           // If a collaborator opened via direct invite link and signed in with their email, ensure they're registered
           if (fallbackEmail) {
@@ -1576,8 +1577,8 @@
             }
           }
 
-          const existingIdx = state.decks.findIndex((existing) => existing.id === dData.id);
-          const mergedDeck = { ...dData, sharedOwnerUid: ownerUid };
+          const existingIdx = state.decks.findIndex((existing) => existing.id === resolvedDeckId);
+          const mergedDeck = { ...dData, id: resolvedDeckId, sharedOwnerUid: ownerUid };
           if (existingIdx >= 0) {
             state.decks[existingIdx] = mergedDeck;
           } else {
@@ -1589,15 +1590,15 @@
           const freshCards = [];
           ownerCardsSnap.forEach((cDoc) => {
             const cData = cDoc.data();
-            if (cData && cData.deckId === dData.id) {
-              freshCards.push({ ...cData, id: cData.id || cDoc.id });
+            if (cData && String(cData.deckId || '').trim() === String(resolvedDeckId).trim()) {
+              freshCards.push({ ...cData, id: cData.id || cDoc.id, deckId: resolvedDeckId });
             }
           });
           // Only overwrite cards for this shared deck if Firestore actually returned cards
           // (or if we had none locally yet), preventing accidental card loss on transient read glitches
-          const existingDeckCards = state.cards.filter((c) => c.deckId === dData.id);
+          const existingDeckCards = state.cards.filter((c) => c.deckId === resolvedDeckId);
           if (freshCards.length > 0 || existingDeckCards.length === 0) {
-            state.cards = state.cards.filter((c) => c.deckId !== dData.id).concat(freshCards);
+            state.cards = state.cards.filter((c) => c.deckId !== resolvedDeckId).concat(freshCards);
           }
           return true;
         } catch (err) {
@@ -1692,6 +1693,11 @@
             if (Array.isArray(data.publishedLinks)) state.publishedLinks = data.publishedLinks;
             if (typeof data.googleFormUrl === 'string') state.googleFormUrl = data.googleFormUrl;
 
+            // Preserve any already-hydrated shared collaborator decks/cards while reloading owned workspace
+            const existingSharedDecks = state.decks.filter((d) => Boolean(d.sharedOwnerUid));
+            const existingSharedDeckIds = new Set(existingSharedDecks.map((d) => d.id));
+            const existingSharedCards = state.cards.filter((c) => existingSharedDeckIds.has(c.deckId));
+
             // Load v2 subcollection documents if present, or fall back to legacy inline arrays
             const decksCol = isOwner
               ? collection(db, 'artifacts', appId, 'users', uid, 'flashcardDecks')
@@ -1712,9 +1718,11 @@
                 const orderMap = new Map(data.deckIds.map((id, i) => [id, i]));
                 loadedDecks.sort((a, b) => (orderMap.get(a.id) ?? 9999) - (orderMap.get(b.id) ?? 9999));
               }
-              state.decks = loadedDecks;
+              const loadedDeckIds = new Set(loadedDecks.map((d) => d.id));
+              state.decks = loadedDecks.concat(existingSharedDecks.filter((sd) => !loadedDeckIds.has(sd.id)));
             } else if (Array.isArray(data.decks)) {
-              state.decks = data.decks;
+              const loadedDeckIds = new Set(data.decks.map((d) => d.id));
+              state.decks = data.decks.concat(existingSharedDecks.filter((sd) => !loadedDeckIds.has(sd.id)));
             }
 
             if (cardsSnap && !cardsSnap.empty) {
@@ -1724,9 +1732,11 @@
                 const orderMap = new Map(data.cardIds.map((id, i) => [id, i]));
                 loadedCards.sort((a, b) => (orderMap.get(a.id) ?? 9999) - (orderMap.get(b.id) ?? 9999));
               }
-              state.cards = loadedCards;
+              const loadedCardIds = new Set(loadedCards.map((c) => c.id));
+              state.cards = loadedCards.concat(existingSharedCards.filter((sc) => !loadedCardIds.has(sc.id)));
             } else if (Array.isArray(data.cards)) {
-              state.cards = data.cards;
+              const loadedCardIds = new Set(data.cards.map((c) => c.id));
+              state.cards = data.cards.concat(existingSharedCards.filter((sc) => !loadedCardIds.has(sc.id)));
             }
 
             if (isOwner && state.user?.email) {
@@ -2001,24 +2011,32 @@
             : `
               ${sortedMyFolders
                 .map((folderObj) => {
+                  const isFolderSelected =
+                    state.selectedTagFilter &&
+                    state.selectedTagFilter.toLowerCase() === folderObj.name.toLowerCase();
                   const isFolderOpen =
                     state.expandedSidebarFolderNames.has(folderObj.name) ||
                     folderObj.decks.some((d) => d.id === state.selectedDeckId) ||
-                    (state.selectedTagFilter &&
-                      state.selectedTagFilter.toLowerCase() === folderObj.name.toLowerCase());
+                    isFolderSelected;
 
                   return `
                     <div class="space-y-1">
                       <div
                         data-sidebar-folder-toggle="${escapeHtml(folderObj.name)}"
-                        class="flex items-center justify-between gap-1.5 px-2.5 py-2 rounded-xl bg-amber-50/70 hover:bg-amber-100/70 border border-[#F1992C]/30 cursor-pointer select-none transition-colors"
+                        class="flex items-center justify-between gap-1.5 px-2.5 py-2 rounded-xl ${
+                          isFolderSelected
+                            ? 'bg-[#F1992C] text-white border border-[#F1992C] shadow-2xs'
+                            : 'bg-amber-50/70 hover:bg-amber-100/70 border border-[#F1992C]/30 text-slate-800'
+                        } cursor-pointer select-none transition-colors"
                       >
                         <div class="flex items-center gap-2 min-w-0 flex-1">
-                          <span class="text-[10px] font-extrabold text-[#b56d14] transition-transform ${isFolderOpen ? 'rotate-90' : ''}">▶</span>
+                          <span class="text-[10px] font-extrabold ${isFolderSelected ? 'text-white' : 'text-[#b56d14]'} transition-transform ${isFolderOpen ? 'rotate-90' : ''}">▶</span>
                           <span class="text-xs shrink-0">${isFolderOpen ? '📂' : '📁'}</span>
-                          <span class="font-bold text-xs text-slate-800 truncate">${escapeHtml(folderObj.name)}</span>
+                          <span class="font-bold text-xs truncate">${escapeHtml(folderObj.name)}</span>
                         </div>
-                        <span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded-full bg-white text-[#b56d14] border border-[#F1992C]/30 shrink-0">${folderObj.decks.length}</span>
+                        <span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded-full ${
+                          isFolderSelected ? 'bg-white/25 text-white' : 'bg-white text-[#b56d14] border border-[#F1992C]/30'
+                        } shrink-0">${folderObj.decks.length}</span>
                       </div>
                       ${
                         isFolderOpen
@@ -2144,17 +2162,26 @@
         listContainer.querySelectorAll('[data-sidebar-folder-toggle]').forEach((folderRow) => {
           const folderName = folderRow.getAttribute('data-sidebar-folder-toggle');
           folderRow.addEventListener('click', () => {
-            if (state.expandedSidebarFolderNames.has(folderName)) {
-              state.expandedSidebarFolderNames.delete(folderName);
-            } else {
-              state.expandedSidebarFolderNames.add(folderName);
-            }
             if (!isPracticeOrStudent) {
-              state.selectedDeckId = 'ALL';
-              state.selectedTagFilter =
-                state.selectedTagFilter.toLowerCase() === folderName.toLowerCase() ? '' : folderName;
+              const isCurrentlyThisFolder =
+                state.selectedDeckId === 'ALL' &&
+                state.selectedTagFilter.toLowerCase() === folderName.toLowerCase();
+
+              if (isCurrentlyThisFolder) {
+                state.expandedSidebarFolderNames.delete(folderName);
+                state.selectedTagFilter = '';
+              } else {
+                state.expandedSidebarFolderNames.add(folderName);
+                state.selectedDeckId = 'ALL';
+                state.selectedTagFilter = folderName;
+              }
               renderAll();
             } else {
+              if (state.expandedSidebarFolderNames.has(folderName)) {
+                state.expandedSidebarFolderNames.delete(folderName);
+              } else {
+                state.expandedSidebarFolderNames.add(folderName);
+              }
               renderSidebar();
             }
           });
@@ -2215,10 +2242,11 @@
               renderPracticeView();
             } else {
               state.selectedDeckId = deckId;
+              state.selectedTagFilter = '';
               renderAll();
-              // If this is a shared deck and its cards aren't loaded in memory yet, fetch them from the owner
+              // If this is a shared deck, refresh its latest cards from the owner in the background
               const clickedDeck = getDeckById(deckId);
-              if (clickedDeck?.sharedOwnerUid && state.cards.filter((c) => c.deckId === deckId).length === 0) {
+              if (clickedDeck?.sharedOwnerUid) {
                 const fetched = await fetchSingleSharedDeckFromOwner(
                   clickedDeck.sharedOwnerUid,
                   deckId,
@@ -2375,6 +2403,81 @@
           if (gridEl) {
             gridEl.classList.remove('hidden');
             renderGoogleDriveAllView(gridEl);
+          }
+          return;
+        }
+
+        // Folder view: show all decks inside the selected folder AND their flashcards
+        if (state.selectedDeckId === 'ALL' && state.selectedTagFilter && !state.searchQuery.trim()) {
+          const folderDecks = getFilteredDecksByTag();
+          if (folderDecks.length === 0 && visibleCards.length === 0) {
+            if (gridEl) gridEl.classList.add('hidden');
+            if (emptyEl) emptyEl.classList.remove('hidden');
+            return;
+          }
+          if (emptyEl) emptyEl.classList.add('hidden');
+          if (gridEl) {
+            gridEl.classList.remove('hidden');
+            gridEl.className = 'space-y-6';
+            gridEl.innerHTML = `
+              ${
+                folderDecks.length > 0
+                  ? `<div class="space-y-2.5">
+                      <div class="flex items-center justify-between">
+                        <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-500">Decks in "${escapeHtml(state.selectedTagFilter)}"</h3>
+                        <button type="button" id="clearFolderViewBannerBtn" class="text-xs font-bold text-[#029AD7] hover:underline">← Back to All Decks &amp; Folders</button>
+                      </div>
+                      <div class="space-y-2.5">
+                        ${folderDecks.map((d) => renderDriveDeckItemHtml(d, `folderview:${state.selectedTagFilter}`)).join('')}
+                      </div>
+                    </div>`
+                  : ''
+              }
+              <div class="space-y-3">
+                <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-500">All Flashcards in "${escapeHtml(state.selectedTagFilter)}" (${visibleCards.length})</h3>
+                ${
+                  visibleCards.length > 0
+                    ? `<div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+                        ${visibleCards.map((card) => renderStudioCardHtml(card, false)).join('')}
+                      </div>`
+                    : `<div class="bg-white rounded-2xl border border-dashed border-slate-200 p-6 text-center text-xs text-slate-400">No flashcards in this folder yet.</div>`
+                }
+              </div>
+            `;
+            document.getElementById('clearFolderViewBannerBtn')?.addEventListener('click', () => {
+              state.selectedTagFilter = '';
+              state.selectedDeckId = 'ALL';
+              renderAll();
+            });
+            gridEl.querySelectorAll('[data-drive-deck-toggle]').forEach((row) => {
+              const expandKey = row.getAttribute('data-drive-deck-toggle');
+              row.addEventListener('click', (e) => {
+                if (e.target.closest('button')) return;
+                if (state.expandedAllViewDeckIds.has(expandKey)) {
+                  state.expandedAllViewDeckIds.delete(expandKey);
+                } else {
+                  state.expandedAllViewDeckIds.add(expandKey);
+                }
+                renderTeacherStudio();
+              });
+            });
+            gridEl.querySelectorAll('[data-drive-add-card]').forEach((btn) => {
+              btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const deckId = btn.getAttribute('data-drive-add-card');
+                const prevDeck = state.selectedDeckId;
+                state.selectedDeckId = deckId;
+                openWysiwygModal(null);
+                state.selectedDeckId = prevDeck;
+              });
+            });
+            gridEl.querySelectorAll('[data-drive-edit-deck]').forEach((btn) => {
+              btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                openDeckModal(btn.getAttribute('data-drive-edit-deck'));
+              });
+            });
+            bindStudioCardEvents(gridEl);
           }
           return;
         }
@@ -3849,6 +3952,13 @@
         const totalBadge = document.getElementById('publishedLinksTotalBadge');
         const listContainer = document.getElementById('publishedLinksListContainer');
         const emptyState = document.getElementById('publishedLinksEmptyState');
+        const linksBtn = document.getElementById('switchToLinksBtn');
+
+        if (linksBtn && (isStudentMode || state.activeView === 'practice')) {
+          linksBtn.classList.add('hidden');
+          linksBtn.classList.remove('inline-flex');
+          linksBtn.style.display = 'none';
+        }
 
         const count = state.publishedLinks.length;
         if (badge) {
@@ -4664,45 +4774,55 @@
           if (isPracticeOrStudent) {
             csvBtn.classList.add('hidden');
             csvBtn.classList.remove('md:inline-flex');
+            csvBtn.style.display = 'none';
           } else {
             csvBtn.classList.remove('hidden');
             csvBtn.classList.add('md:inline-flex');
+            csvBtn.style.display = '';
           }
         }
         if (saveCloudBtn) {
           if (isPracticeOrStudent) {
             saveCloudBtn.classList.add('hidden');
             saveCloudBtn.classList.remove('inline-flex');
+            saveCloudBtn.style.display = 'none';
           } else {
             saveCloudBtn.classList.remove('hidden');
             saveCloudBtn.classList.add('inline-flex');
+            saveCloudBtn.style.display = '';
           }
         }
         if (publishBtn) {
           if (isStudentMode) {
             publishBtn.classList.add('hidden');
             publishBtn.classList.remove('inline-flex');
+            publishBtn.style.display = 'none';
           } else {
             publishBtn.classList.remove('hidden');
             publishBtn.classList.add('inline-flex');
+            publishBtn.style.display = '';
           }
         }
         if (sidebarNewFolderBtn) {
           if (isPracticeOrStudent) {
             sidebarNewFolderBtn.classList.add('hidden');
             sidebarNewFolderBtn.classList.remove('inline-flex');
+            sidebarNewFolderBtn.style.display = 'none';
           } else {
             sidebarNewFolderBtn.classList.remove('hidden');
             sidebarNewFolderBtn.classList.add('inline-flex');
+            sidebarNewFolderBtn.style.display = '';
           }
         }
         if (sidebarNewDeckBtn) {
           if (isPracticeOrStudent) {
             sidebarNewDeckBtn.classList.add('hidden');
             sidebarNewDeckBtn.classList.remove('inline-flex');
+            sidebarNewDeckBtn.style.display = 'none';
           } else {
             sidebarNewDeckBtn.classList.remove('hidden');
             sidebarNewDeckBtn.classList.add('inline-flex');
+            sidebarNewDeckBtn.style.display = '';
           }
         }
 
@@ -4720,9 +4840,11 @@
           if (isPracticeOrStudent) {
             linksBtn.classList.add('hidden');
             linksBtn.classList.remove('inline-flex');
+            linksBtn.style.display = 'none';
           } else {
             linksBtn.classList.remove('hidden');
             linksBtn.classList.add('inline-flex');
+            linksBtn.style.display = '';
             linksBtn.className = state.activeView === 'links'
               ? 'inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#EB5E25] text-white font-bold text-xs shadow-2xs transition-all'
               : 'inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-orange-50 text-slate-700 hover:text-[#EB5E25] border border-slate-200 font-bold text-xs shadow-2xs transition-all';
@@ -5719,15 +5841,14 @@
           const signOutBtnEl = document.getElementById('headerSignOutBtn');
 
           document.getElementById('modeSwitcherPill')?.classList.add('hidden');
-          if (csvBtnEl) { csvBtnEl.classList.add('hidden'); csvBtnEl.classList.remove('md:inline-flex'); }
-          if (publishBtnEl) { publishBtnEl.classList.add('hidden'); publishBtnEl.classList.remove('inline-flex'); }
-          if (linksBtnEl) { linksBtnEl.classList.add('hidden'); linksBtnEl.classList.remove('inline-flex'); }
-          if (saveCloudBtnEl) { saveCloudBtnEl.classList.add('hidden'); saveCloudBtnEl.classList.remove('inline-flex'); }
-          if (newFolderBtnEl) { newFolderBtnEl.classList.add('hidden'); newFolderBtnEl.classList.remove('inline-flex'); }
-          if (newDeckBtnEl) { newDeckBtnEl.classList.add('hidden'); newDeckBtnEl.classList.remove('inline-flex'); }
+          [csvBtnEl, publishBtnEl, linksBtnEl, saveCloudBtnEl, newFolderBtnEl, newDeckBtnEl, accountBtnEl, signOutBtnEl].forEach((el) => {
+            if (el) {
+              el.classList.add('hidden');
+              el.classList.remove('inline-flex', 'md:inline-flex');
+              el.style.display = 'none';
+            }
+          });
           document.getElementById('sidebarBackupFooter')?.classList.add('hidden');
-          if (accountBtnEl) { accountBtnEl.classList.add('hidden'); accountBtnEl.classList.remove('inline-flex'); }
-          if (signOutBtnEl) { signOutBtnEl.classList.add('hidden'); signOutBtnEl.classList.remove('inline-flex'); }
           if (roleBadge) roleBadge.textContent = 'Student Practice Hub';
           if (subtitle) subtitle.textContent = 'Interactive Flashcards, Matching & Spelling Practice';
 
