@@ -87,14 +87,21 @@
 
       <!-- Right Controls: Row 1 (Account Button) + Row 2 (Toggles & Actions) -->
       <div class="flex flex-col items-end gap-2 shrink-0">
-        <!-- Row 1: Prominent Create Account or Login Button -->
-        <div class="flex items-center justify-end">
+        <!-- Row 1: Prominent Create Account or Login Button + Direct Sign Out -->
+        <div class="flex items-center justify-end gap-2">
           <button id="openCloudAccountBtn" type="button" class="inline-flex items-center gap-2 px-4 sm:px-5 py-2.5 rounded-2xl bg-[#029AD7] hover:bg-[#0284BA] text-white font-extrabold text-xs sm:text-sm shadow-sm transition-all active:scale-95" title="Teacher Sign In & Cloud Sync">
             <span id="cloudStatusDot" class="w-2.5 h-2.5 rounded-full bg-white"></span>
             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
             </svg>
             <span id="cloudAccountBtnLabel">Create Account or Login</span>
+          </button>
+
+          <button id="headerSignOutBtn" type="button" class="hidden inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl bg-slate-100 hover:bg-rose-50 text-slate-700 hover:text-[#EB5E25] border border-slate-200 hover:border-rose-200 font-bold text-xs sm:text-sm shadow-2xs transition-all active:scale-95" title="Sign out of your teacher account">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+            </svg>
+            <span>Sign Out</span>
           </button>
         </div>
 
@@ -1086,6 +1093,9 @@
         selectedCardIds: new Set(),
         expandedAllViewFolderNames: new Set(),
         expandedAllViewDeckIds: new Set(),
+        expandedSidebarFolderNames: new Set(),
+        sidebarMyDecksCollapsed: false,
+        sidebarSharedDecksCollapsed: false,
         draggedCardId: null,
         draggedDeckId: null,
         editingCardId: null,
@@ -1251,6 +1261,7 @@
       function updateCloudSyncUI(syncState = null) {
         const dot = document.getElementById('cloudStatusDot');
         const btnLabel = document.getElementById('cloudAccountBtnLabel');
+        const headerSignOutBtn = document.getElementById('headerSignOutBtn');
         const sidebarStatus = document.getElementById('sidebarSyncStatusText');
         const headerSaveBtn = document.getElementById('headerSaveCloudBtn');
         const headerSaveLabel = document.getElementById('headerSaveCloudLabel');
@@ -1261,6 +1272,7 @@
 
         if (state.user) {
           const label = state.user.email || (state.user.isAnonymous ? 'Guest Cloud Sync' : 'Teacher Account');
+          if (headerSignOutBtn) headerSignOutBtn.classList.toggle('hidden', isStudentMode);
           if (dot) {
             dot.className =
               syncState === 'saving'
@@ -1299,6 +1311,7 @@
           if (emailDisplay) emailDisplay.textContent = label;
           if (uidDisplay) uidDisplay.textContent = state.user.uid;
         } else {
+          if (headerSignOutBtn) headerSignOutBtn.classList.add('hidden');
           if (dot) dot.className = 'w-2.5 h-2.5 rounded-full bg-white';
           if (btnLabel) btnLabel.textContent = 'Create Account or Login';
           if (headerSaveBtn && headerSaveLabel) {
@@ -1646,6 +1659,58 @@
       /* --------------------------------------------------------------------------
          5. RENDERING: SIDEBAR, HEADER & SHARED LINKS
       -------------------------------------------------------------------------- */
+      function renderSidebarDeckRowHtml(deck, isPracticeOrStudent, compactInFolder = false) {
+        const count = state.cards.filter((c) => c.deckId === deck.id).length;
+        const collabCount = Array.isArray(deck.collaborators) ? deck.collaborators.length : 0;
+        const isSharedWithMe = Boolean(deck.sharedOwnerUid);
+        const isSelectedStudio = !isPracticeOrStudent && state.selectedDeckId === deck.id;
+        const isCheckedStudent = isPracticeOrStudent && state.practiceDeckIds.has(deck.id);
+
+        return `
+          <div
+            data-deck-item="${escapeHtml(deck.id)}"
+            draggable="${!isPracticeOrStudent ? 'true' : 'false'}"
+            class="group flex items-center justify-between gap-1.5 ${compactInFolder ? 'px-2.5 py-2' : 'px-3 py-2.5'} rounded-xl border cursor-pointer transition-all ${
+              isSelectedStudio || isCheckedStudent
+                ? 'bg-sky-50/90 border-[#029AD7] text-slate-900 shadow-2xs'
+                : 'bg-white hover:bg-stone-50 border-slate-200/80 text-slate-700'
+            }"
+          >
+            <div class="flex items-center gap-2 min-w-0 flex-1">
+              ${
+                isPracticeOrStudent
+                  ? `<input type="checkbox" ${isCheckedStudent ? 'checked' : ''} class="w-4 h-4 rounded border-slate-300 text-[#029AD7] focus:ring-[#029AD7] pointer-events-none" />`
+                  : `<span class="w-3 h-3 rounded-full shrink-0 shadow-2xs" style="background-color: ${escapeHtml(deck.color || '#029AD7')}"></span>`
+              }
+              <div class="min-w-0 flex-1">
+                <div class="font-bold text-xs truncate flex items-center gap-1">
+                  <span class="truncate">${escapeHtml(deck.name)}</span>
+                  ${!isSharedWithMe && collabCount > 0 ? `<span title="Shared with ${collabCount} collaborator(s)" class="text-[10px] text-[#029AD7] shrink-0">👥</span>` : ''}
+                </div>
+              </div>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              ${
+                !isPracticeOrStudent
+                  ? `<button
+                      type="button"
+                      data-edit-sidebar-deck="${escapeHtml(deck.id)}"
+                      title="Edit deck name, color, folder & collaborators"
+                      aria-label="Edit deck ${escapeHtml(deck.name)}"
+                      class="p-1 rounded-lg text-slate-400 hover:text-[#029AD7] hover:bg-white border border-transparent hover:border-slate-200 transition-colors"
+                    >
+                      <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                      </svg>
+                    </button>`
+                  : ''
+              }
+              <span class="text-[11px] font-bold px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-600">${count}</span>
+            </div>
+          </div>
+        `;
+      }
+
       function renderSidebar() {
         const allDecksBtn = document.getElementById('selectAllDecksBtn');
         const allCountBadge = document.getElementById('allDecksCountBadge');
@@ -1708,7 +1773,7 @@
 
         if (allDecksBtn) {
           allDecksBtn.classList.toggle('hidden', isPracticeOrStudent);
-          const isAllActive = state.selectedDeckId === 'ALL';
+          const isAllActive = state.selectedDeckId === 'ALL' && !state.selectedTagFilter;
           allDecksBtn.className = `w-full ${isPracticeOrStudent ? 'hidden' : 'flex'} items-center justify-between px-3 py-2.5 rounded-xl border text-left transition-all ${
             isAllActive
               ? 'bg-[#029AD7] text-white border-[#029AD7] shadow-2xs'
@@ -1729,65 +1794,181 @@
           return;
         }
 
-        listContainer.innerHTML = visibleDecks
-          .map((deck) => {
-            const count = state.cards.filter((c) => c.deckId === deck.id).length;
-            const folders = getDeckFolders(deck);
-            const collabCount = Array.isArray(deck.collaborators) ? deck.collaborators.length : 0;
-            const isSharedWithMe = Boolean(deck.sharedOwnerUid);
-            const isSelectedStudio = !isPracticeOrStudent && state.selectedDeckId === deck.id;
-            const isCheckedStudent = isPracticeOrStudent && state.practiceDeckIds.has(deck.id);
+        const myDecks = visibleDecks.filter((d) => !d.sharedOwnerUid);
+        const sharedDecks = visibleDecks.filter((d) => Boolean(d.sharedOwnerUid));
 
-            return `
-              <div
-                data-deck-item="${escapeHtml(deck.id)}"
-                draggable="${!isPracticeOrStudent ? 'true' : 'false'}"
-                class="group flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl border cursor-pointer transition-all ${
-                  isSelectedStudio || isCheckedStudent
-                    ? 'bg-sky-50/90 border-[#029AD7] text-slate-900 shadow-2xs'
-                    : 'bg-white hover:bg-stone-50 border-slate-200/80 text-slate-700'
-                }"
-              >
-                <div class="flex items-center gap-2.5 min-w-0 flex-1">
-                  ${
-                    isPracticeOrStudent
-                      ? `<input type="checkbox" ${isCheckedStudent ? 'checked' : ''} class="w-4 h-4 rounded border-slate-300 text-[#029AD7] focus:ring-[#029AD7] pointer-events-none" />`
-                      : `<span class="w-3.5 h-3.5 rounded-full shrink-0 shadow-2xs" style="background-color: ${escapeHtml(deck.color || '#029AD7')}"></span>`
-                  }
-                  <div class="min-w-0 flex-1">
-                    <div class="font-bold text-xs truncate flex items-center gap-1">
-                      <span class="truncate">${escapeHtml(deck.name)}</span>
-                      ${isSharedWithMe ? '<span title="Shared with you" class="text-[10px] px-1.5 py-0.2 rounded bg-sky-100 text-[#029AD7] shrink-0">Shared</span>' : collabCount > 0 ? `<span title="Shared with ${collabCount} collaborator(s)" class="text-[10px] text-[#029AD7] shrink-0">👥</span>` : ''}
+        // Build My Decks tree: nested Folders (with decks inside) + standalone decks not in folders
+        const myFoldersMap = new Map();
+        const myStandaloneDecks = [];
+        myDecks.forEach((deck) => {
+          const folders = getDeckFolders(deck);
+          if (folders.length === 0) {
+            myStandaloneDecks.push(deck);
+          } else {
+            folders.forEach((folderName) => {
+              const key = folderName.toLowerCase();
+              if (!myFoldersMap.has(key)) {
+                myFoldersMap.set(key, { name: folderName, decks: [] });
+              }
+              myFoldersMap.get(key).decks.push(deck);
+            });
+          }
+        });
+
+        const sortedMyFolders = Array.from(myFoldersMap.values()).sort((a, b) =>
+          a.name.localeCompare(b.name)
+        );
+
+        const myDecksNestedHtml =
+          myDecks.length === 0
+            ? `<p class="text-[11px] text-slate-400 px-2 py-1.5 italic">No personal decks yet.</p>`
+            : `
+              ${sortedMyFolders
+                .map((folderObj) => {
+                  const isFolderOpen =
+                    state.expandedSidebarFolderNames.has(folderObj.name) ||
+                    folderObj.decks.some((d) => d.id === state.selectedDeckId) ||
+                    (state.selectedTagFilter &&
+                      state.selectedTagFilter.toLowerCase() === folderObj.name.toLowerCase());
+
+                  return `
+                    <div class="space-y-1">
+                      <div
+                        data-sidebar-folder-toggle="${escapeHtml(folderObj.name)}"
+                        class="flex items-center justify-between gap-1.5 px-2.5 py-2 rounded-xl bg-amber-50/70 hover:bg-amber-100/70 border border-[#F1992C]/30 cursor-pointer select-none transition-colors"
+                      >
+                        <div class="flex items-center gap-2 min-w-0 flex-1">
+                          <span class="text-[10px] font-extrabold text-[#b56d14] transition-transform ${isFolderOpen ? 'rotate-90' : ''}">▶</span>
+                          <span class="text-xs shrink-0">${isFolderOpen ? '📂' : '📁'}</span>
+                          <span class="font-bold text-xs text-slate-800 truncate">${escapeHtml(folderObj.name)}</span>
+                        </div>
+                        <span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded-full bg-white text-[#b56d14] border border-[#F1992C]/30 shrink-0">${folderObj.decks.length}</span>
+                      </div>
+                      ${
+                        isFolderOpen
+                          ? `<div class="pl-3 ml-2 border-l-2 border-[#F1992C]/35 space-y-1">
+                              ${folderObj.decks
+                                .map((d) => renderSidebarDeckRowHtml(d, isPracticeOrStudent, true))
+                                .join('')}
+                            </div>`
+                          : ''
+                      }
                     </div>
-                    ${
-                      folders.length > 0
-                        ? `<div class="text-[10px] text-[#958E8C] truncate">📁 ${escapeHtml(folders.join(', '))}</div>`
-                        : ''
-                    }
-                  </div>
-                </div>
-                <div class="flex items-center gap-1 shrink-0">
-                  ${
-                    !isPracticeOrStudent
-                      ? `<button
-                          type="button"
-                          data-edit-sidebar-deck="${escapeHtml(deck.id)}"
-                          title="Edit deck name, folder & collaborators"
-                          aria-label="Edit deck ${escapeHtml(deck.name)}"
-                          class="p-1.5 rounded-lg text-slate-400 hover:text-[#029AD7] hover:bg-white border border-transparent hover:border-slate-200 transition-colors"
-                        >
-                          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                          </svg>
-                        </button>`
-                      : ''
-                  }
-                  <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">${count}</span>
-                </div>
-              </div>
+                  `;
+                })
+                .join('')}
+              ${myStandaloneDecks
+                .map((d) => renderSidebarDeckRowHtml(d, isPracticeOrStudent, false))
+                .join('')}
             `;
-          })
-          .join('');
+
+        const sharedDecksNestedHtml =
+          sharedDecks.length === 0
+            ? `<p class="text-[11px] text-slate-400 px-2 py-1.5 italic">No decks shared with you yet.</p>`
+            : sharedDecks
+                .map((d) => renderSidebarDeckRowHtml(d, isPracticeOrStudent, false))
+                .join('');
+
+        listContainer.innerHTML = `
+          <!-- Section 1: My Decks -->
+          <div class="pt-1.5 space-y-1.5">
+            <button
+              type="button"
+              id="toggleSidebarMyDecksBtn"
+              class="w-full flex items-center justify-between px-2 py-1.5 rounded-lg hover:bg-slate-100 text-left transition-colors"
+            >
+              <span class="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-slate-600">
+                <span class="text-[9px] transition-transform ${state.sidebarMyDecksCollapsed ? '' : 'rotate-90'}">▶</span>
+                <span>My Decks</span>
+              </span>
+              <span class="text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-slate-100 text-slate-600">${myDecks.length}</span>
+            </button>
+            ${
+              state.sidebarMyDecksCollapsed
+                ? ''
+                : `<div class="pl-1.5 space-y-1.5">${myDecksNestedHtml}</div>`
+            }
+          </div>
+
+          <!-- Section 2: Decks Shared with Me -->
+          <div class="pt-2 mt-2 border-t border-slate-100 space-y-1.5">
+            <button
+              type="button"
+              id="toggleSidebarSharedDecksBtn"
+              class="w-full flex items-center justify-between px-2 py-1.5 rounded-lg hover:bg-slate-100 text-left transition-colors"
+            >
+              <span class="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-[#029AD7]">
+                <span class="text-[9px] transition-transform ${state.sidebarSharedDecksCollapsed ? '' : 'rotate-90'}">▶</span>
+                <span>Shared with Me</span>
+              </span>
+              <span class="text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-sky-50 text-[#029AD7]">${sharedDecks.length}</span>
+            </button>
+            ${
+              state.sidebarSharedDecksCollapsed
+                ? ''
+                : `<div class="pl-1.5 space-y-1.5">${sharedDecksNestedHtml}</div>`
+            }
+          </div>
+        `;
+
+        document.getElementById('toggleSidebarMyDecksBtn')?.addEventListener('click', () => {
+          state.sidebarMyDecksCollapsed = !state.sidebarMyDecksCollapsed;
+          renderSidebar();
+        });
+
+        document.getElementById('toggleSidebarSharedDecksBtn')?.addEventListener('click', () => {
+          state.sidebarSharedDecksCollapsed = !state.sidebarSharedDecksCollapsed;
+          renderSidebar();
+        });
+
+        // Folder expand/collapse & drop targets in sidebar
+        listContainer.querySelectorAll('[data-sidebar-folder-toggle]').forEach((folderRow) => {
+          const folderName = folderRow.getAttribute('data-sidebar-folder-toggle');
+          folderRow.addEventListener('click', () => {
+            if (state.expandedSidebarFolderNames.has(folderName)) {
+              state.expandedSidebarFolderNames.delete(folderName);
+            } else {
+              state.expandedSidebarFolderNames.add(folderName);
+            }
+            if (!isPracticeOrStudent) {
+              state.selectedDeckId = 'ALL';
+              state.selectedTagFilter =
+                state.selectedTagFilter.toLowerCase() === folderName.toLowerCase() ? '' : folderName;
+              renderAll();
+            } else {
+              renderSidebar();
+            }
+          });
+
+          // Allow dragging a deck into a sidebar folder
+          folderRow.addEventListener('dragover', (e) => {
+            if (state.draggedDeckId) {
+              e.preventDefault();
+              folderRow.classList.add('ring-2', 'ring-[#F1992C]');
+            }
+          });
+          folderRow.addEventListener('dragleave', () => {
+            folderRow.classList.remove('ring-2', 'ring-[#F1992C]');
+          });
+          folderRow.addEventListener('drop', (e) => {
+            e.preventDefault();
+            folderRow.classList.remove('ring-2', 'ring-[#F1992C]');
+            if (state.draggedDeckId && folderName) {
+              const deck = getDeckById(state.draggedDeckId);
+              if (deck) {
+                const existing = getDeckFolders(deck);
+                if (!existing.some((f) => f.toLowerCase() === folderName.toLowerCase())) {
+                  deck.folders = [...existing, folderName];
+                  state.expandedSidebarFolderNames.add(folderName);
+                  saveWorkspaceToCloud();
+                  renderAll();
+                  showToast(`Moved "${deck.name}" into folder "${folderName}"`);
+                }
+              }
+              state.draggedDeckId = null;
+            }
+          });
+        });
 
         listContainer.querySelectorAll('[data-edit-sidebar-deck]').forEach((btn) => {
           btn.addEventListener('click', (e) => {
@@ -1818,6 +1999,13 @@
               renderAll();
             }
             closeMobileSidebar();
+          });
+
+          el.addEventListener('dragstart', () => {
+            if (!isPracticeOrStudent) state.draggedDeckId = deckId;
+          });
+          el.addEventListener('dragend', () => {
+            state.draggedDeckId = null;
           });
 
           // Allow dropping a card onto a sidebar deck to move it
@@ -4279,6 +4467,7 @@
         // Sidebar All Decks, Folder Filter Reset, and Student Multi-Deck Controls
         document.getElementById('selectAllDecksBtn')?.addEventListener('click', () => {
           state.selectedDeckId = 'ALL';
+          state.selectedTagFilter = '';
           renderAll();
         });
         document.getElementById('clearSidebarTagFilterBtn')?.addEventListener('click', () => {
@@ -4537,7 +4726,7 @@
           updateBuilderFrontMediaUI();
         });
 
-        // Front Audio Upload & Voice Recording
+        // Front Audio Recording & Upload
         document.getElementById('uploadFrontAudioInput')?.addEventListener('change', (e) => {
           const file = e.target.files?.[0];
           if (file) {
@@ -4551,31 +4740,58 @@
           state.builderFrontAudio = '';
           updateBuilderFrontMediaUI();
         });
-        document.getElementById('recordFrontAudioBtn')?.addEventListener('click', (e) => {
-          toggleVoiceRecording('builder_front', e.currentTarget, (url) => {
-            state.builderFrontAudio = url;
-            updateBuilderFrontMediaUI();
-          });
+        document.getElementById('recordFrontAudioBtn')?.addEventListener('click', () => {
+          const label = document.getElementById('recordFrontLabel');
+          if (activeRecorder && activeRecorder.state === 'recording') {
+            const prevTarget = activeRecordingTarget;
+            activeRecorder.stop();
+            if (prevTarget === 'wysiwyg_front') return;
+          }
+          if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            showToast(getMicrophoneErrorMessage({ name: 'SecurityError' }));
+            return;
+          }
+          navigator.mediaDevices
+            .getUserMedia({ audio: true })
+            .then((stream) => {
+              const chunks = [];
+              activeRecorder = new MediaRecorder(stream);
+              activeRecordingTarget = 'wysiwyg_front';
+              if (label) label.textContent = 'Stop Recording';
+              activeRecorder.ondataavailable = (ev) => {
+                if (ev.data.size > 0) chunks.push(ev.data);
+              };
+              activeRecorder.onstop = () => {
+                stream.getTracks().forEach((t) => t.stop());
+                activeRecorder = null;
+                activeRecordingTarget = null;
+                if (label) label.textContent = 'Record Voice';
+                const blob = new Blob(chunks, { type: 'audio/webm' });
+                readFileAsDataUrl(blob, (url) => {
+                  state.builderFrontAudio = url;
+                  updateBuilderFrontMediaUI();
+                  showToast('Voice recording saved');
+                });
+              };
+              activeRecorder.start();
+            })
+            .catch((err) => {
+              showToast(getMicrophoneErrorMessage(err));
+            });
         });
 
         // Save Flashcard
         document.getElementById('saveWysiwygCardBtn')?.addEventListener('click', () => {
-          const deckSelectVal = document.getElementById('wysiwygDeckSelect')?.value;
-          const frontWord = (document.getElementById('builderFrontWord')?.value || '').trim();
+          const deckSelect = document.getElementById('wysiwygDeckSelect');
+          let targetDeckId = deckSelect?.value || '';
 
-          if (!frontWord && !state.builderFrontImage) {
-            showToast('Please enter a front word or upload an image');
-            return;
-          }
-
-          let targetDeckId = deckSelectVal;
-          if (deckSelectVal === '__NEW__') {
+          if (targetDeckId === '__NEW__') {
             const newDeckName = (document.getElementById('wysiwygInlineNewDeckName')?.value || '').trim();
             if (!newDeckName) {
-              showToast('Please enter a name for your new deck');
+              showToast('Please enter a name for the new deck');
               return;
             }
-            const created = {
+            const createdDeck = {
               id: generateId('deck'),
               name: newDeckName,
               description: '',
@@ -4583,19 +4799,30 @@
               folders: state.selectedTagFilter ? [state.selectedTagFilter] : [],
               collaborators: []
             };
-            state.decks.push(created);
-            state.practiceDeckIds.add(created.id);
-            targetDeckId = created.id;
+            state.decks.push(createdDeck);
+            state.practiceDeckIds.add(createdDeck.id);
+            targetDeckId = createdDeck.id;
           }
 
+          if (!targetDeckId || !getDeckById(targetDeckId)) {
+            showToast('Please select or create a deck');
+            return;
+          }
+
+          const frontWord = (document.getElementById('builderFrontWord')?.value || '').trim();
           const cleanedDefs = state.builderDefinitions
-            .filter((d) => d.text.trim() || d.image || d.audio)
             .map((d) => ({
               id: d.id || generateId('def'),
-              text: d.text.trim(),
+              text: String(d.text || '').trim(),
               image: d.image || '',
               audio: d.audio || ''
-            }));
+            }))
+            .filter((d) => d.text || d.image || d.audio);
+
+          if (!frontWord && !state.builderFrontImage) {
+            showToast('Please enter a word or upload a front image');
+            return;
+          }
 
           if (state.editingCardId) {
             const card = state.cards.find((c) => c.id === state.editingCardId);
@@ -4624,7 +4851,7 @@
           renderAll();
         });
 
-        // CSV Importer Modal
+        // CSV Modal
         ['openCsvModalBtn', 'mobileCsvBtn', 'emptyImportCsvBtn'].forEach((id) => {
           document.getElementById(id)?.addEventListener('click', () => {
             document.getElementById('csvImportModal')?.classList.remove('hidden');
@@ -4636,13 +4863,12 @@
           });
         });
         document.getElementById('downloadCsvTemplateBtn')?.addEventListener('click', () => {
-          const sample =
-            'deck,front_word,back_word_1,back_word_2\nMultiple Meaning Words,Bark,The tough outer covering of a tree trunk,The sharp explosive cry of a dog\nMultiple Meaning Words,Bat,A flying nocturnal mammal,A wooden or metal club used to hit a ball in sports';
-          const blob = new Blob([sample], { type: 'text/csv;charset=utf-8;' });
+          const csv = 'deck,front_word,back_word_1,back_word_2\nVocabulary,Bark,Outer covering of a tree,Sound a dog makes\nScience,Photosynthesis,Process plants use to turn sunlight into chemical energy,\n';
+          const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
           const url = URL.createObjectURL(blob);
           const a = document.createElement('a');
           a.href = url;
-          a.download = 'flashcards_template.csv';
+          a.download = 'flashcard_studio_template.csv';
           a.click();
           URL.revokeObjectURL(url);
         });
@@ -4658,25 +4884,25 @@
         });
         document.getElementById('runCsvImportBtn')?.addEventListener('click', () => {
           const raw = document.getElementById('csvRawTextarea')?.value || '';
+          if (!raw.trim()) {
+            showToast('Upload or paste CSV rows first');
+            return;
+          }
           importCsvContent(raw);
           document.getElementById('csvImportModal')?.classList.add('hidden');
         });
 
-        // JSON Workspace Export / Import
+        // JSON Export / Import
         document.getElementById('exportJsonBtn')?.addEventListener('click', () => {
-          const payload = JSON.stringify(
-            { decks: state.decks, cards: state.cards, publishedLinks: state.publishedLinks },
-            null,
-            2
-          );
+          const payload = JSON.stringify({ decks: state.decks, cards: state.cards, publishedLinks: state.publishedLinks }, null, 2);
           const blob = new Blob([payload], { type: 'application/json' });
           const url = URL.createObjectURL(blob);
           const a = document.createElement('a');
           a.href = url;
-          a.download = 'flashcard-studio-backup.json';
+          a.download = 'flashcard_studio_workspace.json';
           a.click();
           URL.revokeObjectURL(url);
-          showToast('Exported JSON backup');
+          showToast('Exported workspace JSON');
         });
         document.getElementById('importJsonInput')?.addEventListener('change', (e) => {
           const file = e.target.files?.[0];
@@ -4685,40 +4911,100 @@
           reader.onload = () => {
             try {
               const parsed = JSON.parse(String(reader.result || '{}'));
-              if (Array.isArray(parsed.decks)) state.decks = parsed.decks;
-              if (Array.isArray(parsed.cards)) state.cards = parsed.cards;
-              if (Array.isArray(parsed.publishedLinks)) state.publishedLinks = parsed.publishedLinks;
-              state.practiceDeckIds = new Set(state.decks.map((d) => d.id));
-              saveWorkspaceToCloud();
-              renderAll();
-              showToast('Workspace imported from JSON');
+              if (Array.isArray(parsed.decks) && Array.isArray(parsed.cards)) {
+                state.decks = parsed.decks;
+                state.cards = parsed.cards;
+                if (Array.isArray(parsed.publishedLinks)) state.publishedLinks = parsed.publishedLinks;
+                state.practiceDeckIds = new Set(state.decks.map((d) => d.id));
+                saveWorkspaceToCloud();
+                renderAll();
+                showToast('Workspace JSON imported!');
+              } else {
+                showToast('Invalid Flashcard Studio JSON file');
+              }
             } catch (_) {
-              showToast('Invalid JSON backup file');
+              showToast('Could not parse JSON file');
             }
           };
           reader.readAsText(file);
+        });
+
+        // Publish Modal & Shared Links
+        const openPublishModalHandler = () => {
+          if (state.publishSelectedDeckIds.size === 0 && state.decks.length > 0) {
+            if (state.selectedDeckId !== 'ALL' && getDeckById(state.selectedDeckId)) {
+              state.publishSelectedDeckIds = new Set([state.selectedDeckId]);
+            } else {
+              state.publishSelectedDeckIds = new Set(state.decks.map((d) => d.id));
+            }
+          }
+          const formInput = document.getElementById('publishGoogleFormInput');
+          if (formInput && state.googleFormUrl) formInput.value = state.googleFormUrl;
+          renderPublishModalChecklists();
+          document.getElementById('publishModal')?.classList.remove('hidden');
+        };
+
+        document.getElementById('openPublishModalBtn')?.addEventListener('click', openPublishModalHandler);
+        document.getElementById('linksSubpageCreateBtn')?.addEventListener('click', openPublishModalHandler);
+        document.getElementById('emptyCreateShareLinkBtn')?.addEventListener('click', openPublishModalHandler);
+
+        document.getElementById('closePublishModalBtn')?.addEventListener('click', () => {
+          document.getElementById('publishModal')?.classList.add('hidden');
+        });
+        document.getElementById('publishSelectAllDecksBtn')?.addEventListener('click', () => {
+          state.publishSelectedDeckIds = new Set(state.decks.map((d) => d.id));
+          renderPublishModalChecklists();
+        });
+        document.getElementById('publishClearDecksBtn')?.addEventListener('click', () => {
+          state.publishSelectedDeckIds.clear();
+          renderPublishModalChecklists();
+        });
+        document.getElementById('publishGoogleFormInput')?.addEventListener('input', renderPublishModalChecklists);
+
+        document.getElementById('copyStudentUrlBtn')?.addEventListener('click', () => {
+          const shareUrl = buildStudentShareUrl();
+          copyTextToClipboard(shareUrl);
+          saveCurrentPublishedLinkToTracker();
+        });
+
+        document.getElementById('saveTrackedLinkOnlyBtn')?.addEventListener('click', () => {
+          saveCurrentPublishedLinkToTracker();
+          showToast('Saved link to Shared Links tracker!');
+        });
+
+        document.getElementById('downloadStudentPackBtn')?.addEventListener('click', () => {
+          const chosenDecks = state.decks.filter((d) => state.publishSelectedDeckIds.has(d.id));
+          const chosenCards = state.cards.filter((c) => state.publishSelectedDeckIds.has(c.deckId));
+          const blob = new Blob([JSON.stringify({ decks: chosenDecks, cards: chosenCards }, null, 2)], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = 'student_flashcards_pack.json';
+          a.click();
+          URL.revokeObjectURL(url);
         });
 
         // Student Practice Controls
         document.querySelectorAll('.activity-tab-btn').forEach((btn) => {
           btn.addEventListener('click', () => {
             state.practiceActivity = btn.getAttribute('data-activity-mode') || 'flashcards';
+            if (state.practiceActivity === 'matching') initMatchingBoard();
+            if (state.practiceActivity === 'spelling') initSpellingTest();
             renderPracticeView();
           });
         });
 
-        document.getElementById('practiceDeckDropdownBtn')?.addEventListener('click', (e) => {
+        const dropdownBtn = document.getElementById('practiceDeckDropdownBtn');
+        const dropdownMenu = document.getElementById('practiceDeckDropdownMenu');
+        dropdownBtn?.addEventListener('click', (e) => {
           e.stopPropagation();
-          document.getElementById('practiceDeckDropdownMenu')?.classList.toggle('hidden');
+          dropdownMenu?.classList.toggle('hidden');
         });
         document.addEventListener('click', (e) => {
-          const menu = document.getElementById('practiceDeckDropdownMenu');
-          const btn = document.getElementById('practiceDeckDropdownBtn');
-          if (menu && !menu.contains(e.target) && btn && !btn.contains(e.target)) {
-            menu.classList.add('hidden');
+          if (dropdownMenu && !dropdownMenu.contains(e.target) && e.target !== dropdownBtn) {
+            dropdownMenu.classList.add('hidden');
           }
         });
-
         document.getElementById('dropdownSelectAllDecksBtn')?.addEventListener('click', () => {
           state.practiceDeckIds = new Set(getFilteredDecksByTag().map((d) => d.id));
           state.practiceIndex = 0;
@@ -4741,59 +5027,45 @@
           if (state.practiceActivity === 'matching') initMatchingBoard();
           if (state.practiceActivity === 'spelling') initSpellingTest();
           renderPracticeView();
-          showToast('Cards shuffled');
+          showToast('Cards shuffled!');
         });
 
-        // 3D Flashcard Flip & Navigation
-        document.getElementById('practiceCardStage')?.addEventListener('click', () => {
+        // Flashcard Stage Navigation
+        const toggleFlip = () => {
           state.practiceFlipped = !state.practiceFlipped;
-          renderPracticeView();
-        });
-        document.getElementById('flipCardBtn')?.addEventListener('click', () => {
-          state.practiceFlipped = !state.practiceFlipped;
-          renderPracticeView();
-        });
+          renderFlashcardFlipStage(getPracticeCards());
+        };
+        document.getElementById('practiceCardStage')?.addEventListener('click', toggleFlip);
+        document.getElementById('flipCardBtn')?.addEventListener('click', toggleFlip);
         document.getElementById('prevCardBtn')?.addEventListener('click', () => {
-          const total = getPracticeCards().length;
-          if (total === 0) return;
-          state.practiceIndex = (state.practiceIndex - 1 + total) % total;
+          state.practiceIndex -= 1;
           state.practiceFlipped = false;
-          renderPracticeView();
+          renderFlashcardFlipStage(getPracticeCards());
         });
         document.getElementById('nextCardBtn')?.addEventListener('click', () => {
-          const total = getPracticeCards().length;
-          if (total === 0) return;
-          state.practiceIndex = (state.practiceIndex + 1) % total;
+          state.practiceIndex += 1;
           state.practiceFlipped = false;
-          renderPracticeView();
+          renderFlashcardFlipStage(getPracticeCards());
         });
 
-        // Keyboard shortcuts for Flashcard stage
         document.addEventListener('keydown', (e) => {
           if (state.activeView !== 'practice' || state.practiceActivity !== 'flashcards') return;
           if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
           if (e.code === 'Space') {
             e.preventDefault();
-            state.practiceFlipped = !state.practiceFlipped;
-            renderPracticeView();
+            toggleFlip();
           } else if (e.code === 'ArrowRight') {
-            const total = getPracticeCards().length;
-            if (total > 0) {
-              state.practiceIndex = (state.practiceIndex + 1) % total;
-              state.practiceFlipped = false;
-              renderPracticeView();
-            }
+            state.practiceIndex += 1;
+            state.practiceFlipped = false;
+            renderFlashcardFlipStage(getPracticeCards());
           } else if (e.code === 'ArrowLeft') {
-            const total = getPracticeCards().length;
-            if (total > 0) {
-              state.practiceIndex = (state.practiceIndex - 1 + total) % total;
-              state.practiceFlipped = false;
-              renderPracticeView();
-            }
+            state.practiceIndex -= 1;
+            state.practiceFlipped = false;
+            renderFlashcardFlipStage(getPracticeCards());
           }
         });
 
-        // Matching Controls
+        // Matching Game Controls
         document.getElementById('matchSize6Btn')?.addEventListener('click', () => {
           state.matchingPairCount = 6;
           initMatchingBoard();
@@ -4823,16 +5095,16 @@
             clearTimeout(state.matchingResetTimer);
             state.matchingResetTimer = null;
           }
-          state.matchingLocked = false;
           state.matchingTiles.forEach((t) => {
             if (!t.matched) t.revealed = false;
           });
           state.matchingSelectedTileIds = [];
+          state.matchingLocked = false;
           renderMatchingBoard();
         });
-        document.getElementById('restartMatchingBtn')?.addEventListener('click', () => initMatchingBoard());
+        document.getElementById('restartMatchingBtn')?.addEventListener('click', initMatchingBoard);
 
-        // Spelling Form
+        // Spelling Test Form
         document.getElementById('spellingForm')?.addEventListener('submit', (e) => {
           e.preventDefault();
           const card = state.spellingQueue[state.spellingIndex];
@@ -4843,15 +5115,18 @@
           const submitBtn = document.getElementById('spellingSubmitBtn');
 
           const typed = (inputEl?.value || '').trim();
-          const target = String(card.front || '').trim();
           if (!typed) return;
 
-          if (typed.toLowerCase() === target.toLowerCase()) {
+          const expected = String(card.front || '').trim();
+          const isCorrect = typed.toLowerCase() === expected.toLowerCase();
+
+          if (feedbackBox) feedbackBox.classList.remove('hidden');
+
+          if (isCorrect) {
             if (state.spellingAttempts === 0) state.spellingScore += 1;
             if (feedbackBox) {
-              feedbackBox.className = 'p-4 rounded-2xl text-sm font-semibold bg-[#93A458]/15 border border-[#93A458]/40 text-[#4f5c26]';
-              feedbackBox.textContent = `✓ Correct! "${target}" is spelled right.`;
-              feedbackBox.classList.remove('hidden');
+              feedbackBox.className = 'p-4 rounded-2xl text-sm font-bold bg-[#93A458]/20 text-[#4f5c26] border border-[#93A458]/40';
+              feedbackBox.textContent = `✓ Correct! "${expected}"`;
             }
             if (inputEl) inputEl.disabled = true;
             if (submitBtn) submitBtn.disabled = true;
@@ -4859,18 +5134,23 @@
           } else {
             state.spellingAttempts += 1;
             if (state.spellingAttempts === 1) {
-              state.spellingMissed.push({ correct: target, typed });
-            }
-            if (feedbackBox) {
-              feedbackBox.className = 'p-4 rounded-2xl text-sm font-semibold bg-rose-50 border border-rose-200 text-[#EB5E25]';
-              feedbackBox.textContent =
-                state.spellingAttempts >= 2
-                  ? `Not quite. The correct spelling is "${target}". Click Next Word to continue.`
-                  : 'Not quite — check your letters and try again!';
-              feedbackBox.classList.remove('hidden');
-            }
-            if (state.spellingAttempts >= 2 && nextBtn) {
-              nextBtn.classList.remove('hidden');
+              if (feedbackBox) {
+                feedbackBox.className = 'p-4 rounded-2xl text-sm font-bold bg-amber-50 text-amber-900 border border-amber-200';
+                feedbackBox.textContent = `Not quite — check your spelling and try one more time!`;
+              }
+              if (inputEl) {
+                inputEl.focus();
+                inputEl.select();
+              }
+            } else {
+              state.spellingMissed.push({ correct: expected, typed });
+              if (feedbackBox) {
+                feedbackBox.className = 'p-4 rounded-2xl text-sm font-bold bg-rose-50 text-[#EB5E25] border border-rose-200';
+                feedbackBox.textContent = `Correct spelling: "${expected}"`;
+              }
+              if (inputEl) inputEl.disabled = true;
+              if (submitBtn) submitBtn.disabled = true;
+              if (nextBtn) nextBtn.classList.remove('hidden');
             }
           }
         });
@@ -4879,262 +5159,195 @@
           state.spellingIndex += 1;
           renderSpellingQuestion();
         });
-        document.getElementById('restartSpellingBtn')?.addEventListener('click', () => initSpellingTest());
+        document.getElementById('restartSpellingBtn')?.addEventListener('click', initSpellingTest);
 
-        // Publish Modal & Shared Links Subpage Buttons
-        const openPublishModal = () => {
-          if (state.publishSelectedDeckIds.size === 0) {
-            state.publishSelectedDeckIds = new Set(state.decks.map((d) => d.id));
+        // Cloud Account Modal Controls
+        const setCloudFeedback = (type, msg) => {
+          const errBox = document.getElementById('cloudAuthErrorBox');
+          const okBox = document.getElementById('cloudAuthSuccessBox');
+          if (errBox) {
+            errBox.textContent = type === 'error' ? msg : '';
+            errBox.classList.toggle('hidden', type !== 'error' || !msg);
           }
-          renderPublishModalChecklists();
-          document.getElementById('publishModal')?.classList.remove('hidden');
+          if (okBox) {
+            okBox.textContent = type === 'success' ? msg : '';
+            okBox.classList.toggle('hidden', type !== 'success' || !msg);
+          }
         };
 
-        ['openPublishModalBtn', 'linksSubpageCreateBtn', 'emptyCreateShareLinkBtn'].forEach((id) => {
-          document.getElementById(id)?.addEventListener('click', openPublishModal);
-        });
-        document.getElementById('closePublishModalBtn')?.addEventListener('click', () => {
-          document.getElementById('publishModal')?.classList.add('hidden');
-        });
-        document.getElementById('publishSelectAllDecksBtn')?.addEventListener('click', () => {
-          state.publishSelectedDeckIds = new Set(state.decks.map((d) => d.id));
-          renderPublishModalChecklists();
-        });
-        document.getElementById('publishClearDecksBtn')?.addEventListener('click', () => {
-          state.publishSelectedDeckIds.clear();
-          renderPublishModalChecklists();
-        });
-        document.getElementById('publishGoogleFormInput')?.addEventListener('input', () => {
-          renderPublishModalChecklists();
-        });
-        document.getElementById('copyStudentUrlBtn')?.addEventListener('click', () => {
-          if (state.publishSelectedDeckIds.size === 0) {
-            showToast('Select at least one folder or deck to share');
-            return;
+        const formatFirebaseAuthError = (err) => {
+          const code = err?.code || '';
+          if (code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found') {
+            return 'Incorrect email or password. Use "Forgot password?" below to reset, or click "Create Account" if you are new.';
           }
-          saveCurrentPublishedLinkToTracker();
-          const url = document.getElementById('studentShareUrlOutput')?.value || '';
-          copyTextToClipboard(url);
-        });
-        document.getElementById('saveTrackedLinkOnlyBtn')?.addEventListener('click', () => {
-          if (state.publishSelectedDeckIds.size === 0) {
-            showToast('Select at least one folder or deck first');
-            return;
+          if (code === 'auth/email-already-in-use') {
+            return 'An account already exists with this email. Click "Sign In" or use "Forgot password?" below.';
           }
-          saveCurrentPublishedLinkToTracker();
-          document.getElementById('publishModal')?.classList.add('hidden');
-          switchMainView('links');
-          showToast('Saved to Shared Links tracker');
-        });
-        document.getElementById('downloadStudentPackBtn')?.addEventListener('click', () => {
-          const chosenDecks = state.decks.filter((d) => state.publishSelectedDeckIds.has(d.id));
-          const chosenCards = state.cards.filter((c) => state.publishSelectedDeckIds.has(c.deckId));
-          const blob = new Blob([JSON.stringify({ decks: chosenDecks, cards: chosenCards }, null, 2)], {
-            type: 'application/json'
-          });
-          const url = URL.createObjectURL(blob);
-          const a = document.createElement('a');
-          a.href = url;
-          a.download = 'student-flashcards-pack.json';
-          a.click();
-          URL.revokeObjectURL(url);
-        });
+          if (code === 'auth/weak-password') {
+            return 'Password must be at least 6 characters long.';
+          }
+          if (code === 'auth/invalid-email') {
+            return 'Please enter a valid email address.';
+          }
+          return err?.message || 'Authentication error. Please try again.';
+        };
 
-        // Cloud Account Modal
         document.getElementById('openCloudAccountBtn')?.addEventListener('click', () => {
-          document.getElementById('cloudAuthErrorBox')?.classList.add('hidden');
-          document.getElementById('cloudAuthSuccessBox')?.classList.add('hidden');
+          setCloudFeedback('', '');
           document.getElementById('cloudAccountModal')?.classList.remove('hidden');
         });
         document.getElementById('closeCloudModalBtn')?.addEventListener('click', () => {
           document.getElementById('cloudAccountModal')?.classList.add('hidden');
         });
-        document.getElementById('cloudSignInBtn')?.addEventListener('click', async () => {
-          const email = (document.getElementById('cloudEmailInput')?.value || '').trim();
-          const password = document.getElementById('cloudPasswordInput')?.value || '';
-          const errBox = document.getElementById('cloudAuthErrorBox');
-          const okBox = document.getElementById('cloudAuthSuccessBox');
-          okBox?.classList.add('hidden');
-          if (!email || !password) {
-            if (errBox) {
-              errBox.textContent = 'Please enter your teacher email and password.';
-              errBox.classList.remove('hidden');
-            }
-            return;
-          }
-          if (!auth) {
-            if (errBox) {
-              errBox.textContent = 'Cloud service is currently unavailable. Please refresh and try again.';
-              errBox.classList.remove('hidden');
-            }
-            return;
-          }
-          try {
-            await signInWithEmailAndPassword(auth, email, password);
-            errBox?.classList.add('hidden');
-            document.getElementById('cloudAccountModal')?.classList.add('hidden');
-            showToast('Signed in to Teacher Cloud');
-          } catch (err) {
-            if (errBox) {
-              errBox.textContent = err?.message || 'Sign in failed';
-              errBox.classList.remove('hidden');
-            }
-          }
-        });
-        document.getElementById('cloudRegisterBtn')?.addEventListener('click', async () => {
-          const email = (document.getElementById('cloudEmailInput')?.value || '').trim();
-          const password = document.getElementById('cloudPasswordInput')?.value || '';
-          const errBox = document.getElementById('cloudAuthErrorBox');
-          const okBox = document.getElementById('cloudAuthSuccessBox');
-          okBox?.classList.add('hidden');
-          if (!email || password.length < 6) {
-            if (errBox) {
-              errBox.textContent = 'Enter a valid email and a password of at least 6 characters.';
-              errBox.classList.remove('hidden');
-            }
-            return;
-          }
-          if (!auth) {
-            if (errBox) {
-              errBox.textContent = 'Cloud service is currently unavailable. Please refresh and try again.';
-              errBox.classList.remove('hidden');
-            }
-            return;
-          }
-          try {
-            const cred = await createUserWithEmailAndPassword(auth, email, password);
-            state.user = cred.user;
-            await saveWorkspaceToCloud();
-            errBox?.classList.add('hidden');
-            document.getElementById('cloudAccountModal')?.classList.add('hidden');
-            showToast('Account created & decks synced!');
-          } catch (err) {
-            if (errBox) {
-              errBox.textContent = err?.message || 'Account creation failed';
-              errBox.classList.remove('hidden');
-            }
-          }
-        });
+
         document.getElementById('cloudForgotPasswordBtn')?.addEventListener('click', async () => {
           const email = (document.getElementById('cloudEmailInput')?.value || '').trim();
-          const errBox = document.getElementById('cloudAuthErrorBox');
-          const okBox = document.getElementById('cloudAuthSuccessBox');
-          errBox?.classList.add('hidden');
-          okBox?.classList.add('hidden');
-
           if (!email) {
-            if (errBox) {
-              errBox.textContent = 'Enter your teacher email address above first, then click Forgot password.';
-              errBox.classList.remove('hidden');
-            }
+            setCloudFeedback('error', 'Enter your teacher email address in the field above first, then click Forgot password.');
             return;
           }
           if (!auth) {
-            if (errBox) {
-              errBox.textContent = 'Password recovery email is unavailable right now.';
-              errBox.classList.remove('hidden');
-            }
+            setCloudFeedback('error', 'Cloud authentication is unavailable.');
             return;
           }
           try {
             await sendPasswordResetEmail(auth, email);
-            if (okBox) {
-              okBox.textContent = `Recovery email sent to ${email}! Check your inbox (and spam folder) for the password reset link.`;
-              okBox.classList.remove('hidden');
-            }
-            showToast('Password recovery email sent');
+            setCloudFeedback('success', `Password recovery email sent to ${email}! Check your inbox and spam folder.`);
+            showToast('Password recovery email sent!');
           } catch (err) {
-            if (errBox) {
-              errBox.textContent = err?.message || 'Could not send recovery email.';
-              errBox.classList.remove('hidden');
-            }
+            setCloudFeedback('error', formatFirebaseAuthError(err));
           }
         });
-        document.getElementById('cloudGuestSyncBtn')?.addEventListener('click', async () => {
-          const errBox = document.getElementById('cloudAuthErrorBox');
-          if (!auth) {
-            if (errBox) {
-              errBox.textContent = 'Guest cloud sync is unavailable right now.';
-              errBox.classList.remove('hidden');
-            }
+
+        document.getElementById('cloudSignInBtn')?.addEventListener('click', async () => {
+          const email = (document.getElementById('cloudEmailInput')?.value || '').trim();
+          const password = document.getElementById('cloudPasswordInput')?.value || '';
+          if (!email || !password) {
+            setCloudFeedback('error', 'Please enter both your email address and password.');
             return;
           }
-          try {
-            await signInAnonymously(auth);
-            document.getElementById('cloudAccountModal')?.classList.add('hidden');
-            showToast('Guest Cloud ID activated');
-          } catch (err) {
-            if (errBox) {
-              errBox.textContent = err?.message || 'Could not start guest session.';
-              errBox.classList.remove('hidden');
+          setCloudFeedback('', '');
+          if (auth) {
+            try {
+              await signInWithEmailAndPassword(auth, email, password);
+              document.getElementById('cloudAccountModal')?.classList.add('hidden');
+              showToast('Signed in & synced!');
+            } catch (err) {
+              setCloudFeedback('error', formatFirebaseAuthError(err));
             }
+          } else {
+            state.user = { uid: `session_${btoa(email).slice(0, 12)}`, email, isAnonymous: false };
+            updateCloudSyncUI();
+            document.getElementById('cloudAccountModal')?.classList.add('hidden');
+            showToast('Signed in to workspace');
           }
         });
-        document.getElementById('forceCloudPushBtn')?.addEventListener('click', triggerManualCloudSave);
-        document.getElementById('cloudSignOutBtn')?.addEventListener('click', async () => {
+
+        document.getElementById('cloudRegisterBtn')?.addEventListener('click', async () => {
+          const email = (document.getElementById('cloudEmailInput')?.value || '').trim();
+          const password = document.getElementById('cloudPasswordInput')?.value || '';
+          if (!email || password.length < 6) {
+            setCloudFeedback('error', 'Enter a valid email and a password of at least 6 characters.');
+            return;
+          }
+          setCloudFeedback('', '');
+          if (auth) {
+            try {
+              await createUserWithEmailAndPassword(auth, email, password);
+              await saveWorkspaceToCloud();
+              document.getElementById('cloudAccountModal')?.classList.add('hidden');
+              showToast('Account created & synced!');
+            } catch (err) {
+              setCloudFeedback('error', formatFirebaseAuthError(err));
+            }
+          } else {
+            state.user = { uid: `session_${btoa(email).slice(0, 12)}`, email, isAnonymous: false };
+            updateCloudSyncUI();
+            document.getElementById('cloudAccountModal')?.classList.add('hidden');
+            showToast('Account created');
+          }
+        });
+
+        document.getElementById('cloudGuestSyncBtn')?.addEventListener('click', async () => {
+          if (auth) {
+            try {
+              await signInAnonymously(auth);
+              await saveWorkspaceToCloud();
+              document.getElementById('cloudAccountModal')?.classList.add('hidden');
+              showToast('Guest Cloud ID active');
+            } catch (err) {
+              setCloudFeedback('error', formatFirebaseAuthError(err));
+            }
+          } else {
+            state.user = { uid: generateId('guest'), email: '', isAnonymous: true };
+            updateCloudSyncUI();
+            document.getElementById('cloudAccountModal')?.classList.add('hidden');
+          }
+        });
+
+        document.getElementById('forceCloudPushBtn')?.addEventListener('click', async () => {
+          await saveWorkspaceToCloud();
+          showToast('Workspace pushed to cloud');
+        });
+        const handleTeacherSignOut = async () => {
           if (auth) await signOut(auth).catch(() => {});
           state.user = null;
+          state.teacherUid = null;
           state.decks = [];
           state.cards = [];
           state.publishedLinks = [];
-          state.practiceDeckIds.clear();
           state.selectedDeckId = 'ALL';
           state.selectedTagFilter = '';
+          state.practiceDeckIds.clear();
+          document.getElementById('cloudAccountModal')?.classList.add('hidden');
           updateCloudSyncUI();
           renderAll();
           showToast('Signed out');
-        });
+        };
+        document.getElementById('cloudSignOutBtn')?.addEventListener('click', handleTeacherSignOut);
+        document.getElementById('headerSignOutBtn')?.addEventListener('click', handleTeacherSignOut);
       }
 
       /* --------------------------------------------------------------------------
-         13. INITIALIZATION BOOTSTRAP
+         13. INITIALIZATION & STUDENT PAYLOAD HYDRATION
       -------------------------------------------------------------------------- */
       async function bootstrap() {
-        // Configure Student Read-Only Mode UI if launched via ?mode=student
+        bindEvents();
+
         if (isStudentMode) {
           document.getElementById('modeSwitcherPill')?.classList.add('hidden');
+          document.getElementById('openCsvModalBtn')?.classList.add('hidden');
           document.getElementById('openPublishModalBtn')?.classList.add('hidden');
           document.getElementById('switchToLinksBtn')?.classList.add('hidden');
-          document.getElementById('openCsvModalBtn')?.classList.add('hidden');
-          document.getElementById('openCloudAccountBtn')?.classList.add('hidden');
-          document.getElementById('headerSaveCloudBtn')?.classList.add('hidden');
           document.getElementById('sidebarNewDeckBtn')?.classList.add('hidden');
           document.getElementById('sidebarBackupFooter')?.classList.add('hidden');
-          document.getElementById('teacherStudioView')?.classList.add('hidden');
-          document.getElementById('publishedLinksView')?.classList.add('hidden');
+          document.getElementById('openCloudAccountBtn')?.classList.add('hidden');
 
           const roleBadge = document.getElementById('roleBadge');
           const subtitle = document.getElementById('headerSubtitle');
-          if (roleBadge) {
-            roleBadge.textContent = 'Student Practice Mode';
-            roleBadge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#93A458]/20 text-[#5b6830] border border-[#93A458]/40';
-          }
-          if (subtitle) {
-            subtitle.textContent = 'Flip cards, play Matching & Memory, or take the Spelling Test';
-          }
-        }
+          if (roleBadge) roleBadge.textContent = 'Student Practice Hub';
+          if (subtitle) subtitle.textContent = 'Interactive Flashcards, Matching & Spelling Practice';
 
-        bindEvents();
-
-        // Check if student opened a self-contained #pack= URL
-        const hash = window.location.hash || '';
-        if (hash.startsWith('#pack=')) {
-          const decoded = decodeSharePayload(hash.slice('#pack='.length));
-          if (decoded && Array.isArray(decoded.decks)) {
-            state.decks = decoded.decks;
-            state.cards = Array.isArray(decoded.cards) ? decoded.cards : [];
-            if (decoded.form) state.googleFormUrl = decoded.form;
+          // Check URL hash for self-contained #pack=... payload
+          const hashStr = window.location.hash || '';
+          const packMatch = hashStr.match(/pack=([^&]+)/);
+          if (packMatch && packMatch[1]) {
+            const decoded = decodeSharePayload(packMatch[1]);
+            if (decoded && Array.isArray(decoded.decks)) {
+              state.decks = decoded.decks;
+              state.cards = Array.isArray(decoded.cards) ? decoded.cards : [];
+              if (decoded.form) state.googleFormUrl = decoded.form;
+            }
           }
         }
 
-        const firebaseReady = await initFirebaseBackend();
-        if (firebaseReady && isStudentMode && cloudTeacherUidParam) {
+        await initFirebaseBackend();
+
+        if (isStudentMode && cloudTeacherUidParam && db) {
           await loadTeacherCloudData(cloudTeacherUidParam);
         }
 
         state.practiceDeckIds = new Set(state.decks.map((d) => d.id));
-        state.publishSelectedDeckIds = new Set(state.decks.map((d) => d.id));
-
         switchMainView(isStudentMode ? 'practice' : 'studio');
       }
 
