@@ -1569,6 +1569,17 @@
             ? doc(db, 'artifacts', appId, 'users', targetUid, 'flashcardStudio', 'workspace')
             : doc(db, 'artifacts', appId, 'public', 'data', 'teacherWorkspaces', targetUid);
 
+          const metaSnap = await getDoc(metaRef);
+          const metaData = metaSnap.exists() ? metaSnap.data() : {};
+
+          const decksCol = isOwner
+            ? collection(db, 'artifacts', appId, 'users', targetUid, 'flashcardDecks')
+            : collection(db, 'artifacts', appId, 'public', 'data', 'teacherWorkspaces', targetUid, 'decks');
+
+          const cardsCol = isOwner
+            ? collection(db, 'artifacts', appId, 'users', targetUid, 'flashcardCards')
+            : collection(db, 'artifacts', appId, 'public', 'data', 'teacherWorkspaces', targetUid, 'cards');
+
           let [decksSnap, cardsSnap] = await Promise.all([getDocs(decksCol), getDocs(cardsCol)]);
 
           // Fallback to public teacherWorkspaces if private collection is empty
@@ -2092,7 +2103,7 @@
             swatchEl.textContent = '★';
           }
           if (titleEl) titleEl.textContent = 'All Decks & Folders';
-          if (descEl) descEl.textContent = 'Click any deck on the left to filter, or create new decks and multimodal flashcards.';
+          if (descEl) descEl.textContent = 'Click any folder to open its decks, drag decks into folders, or browse all cards below.';
           if (editDeckBtn) editDeckBtn.classList.add('hidden');
           if (tagsRow) tagsRow.innerHTML = '';
         }
@@ -2122,7 +2133,124 @@
           return;
         }
 
-        // Show Folder Decks header cards if inside a folder or Shared With Me view
+        // Build Google Drive-style Folder & Deck Explorer for "All Decks & Folders"
+        let driveExplorerHtml = '';
+        if (!activeDeck && state.selectedDeckId === 'ALL' && !state.selectedTagFilter) {
+          const allFolders = getAllUniqueTags();
+          const uncategorizedDecks = state.decks.filter((d) => getDeckFolders(d).length === 0);
+
+          const renderDriveDeckTile = (deck) => {
+            const cCount = state.cards.filter((c) => c.deckId === deck.id).length;
+            return `
+              <div draggable="true" data-drag-deck="${escapeHtml(deck.id)}" data-open-deck-card="${escapeHtml(deck.id)}" class="group rounded-2xl bg-white hover:bg-sky-50/40 border border-slate-200/90 hover:border-[#029AD7] p-4 shadow-2xs cursor-pointer transition-all flex items-center justify-between gap-3">
+                <div class="flex items-center gap-3 min-w-0">
+                  <div class="w-10 h-10 rounded-xl text-white flex items-center justify-center font-display font-extrabold text-sm shrink-0 shadow-2xs" style="background-color: ${escapeHtml(deck.color || '#029AD7')}">
+                    🗂️
+                  </div>
+                  <div class="min-w-0">
+                    <h4 class="font-display font-extrabold text-sm text-slate-900 truncate group-hover:text-[#029AD7] transition-colors">${escapeHtml(deck.name)}</h4>
+                    <p class="text-[11px] text-slate-500 truncate">${cCount} ${cCount === 1 ? 'card' : 'cards'}${deck.description ? ` • ${escapeHtml(deck.description)}` : ''}</p>
+                  </div>
+                </div>
+                <span class="text-xs font-bold text-[#029AD7] shrink-0">Open →</span>
+              </div>
+            `;
+          };
+
+          if (allFolders.length > 0 || uncategorizedDecks.length > 0) {
+            const foldersSectionHtml = allFolders
+              .map((folderName) => {
+                const folderDecks = state.decks.filter((d) =>
+                  getDeckFolders(d).some((f) => f.toLowerCase() === folderName.toLowerCase())
+                );
+                const folderCardCount = state.cards.filter((c) =>
+                  folderDecks.some((d) => d.id === c.deckId)
+                ).length;
+                const isExpanded = state.expandedAllViewFolderNames.has(folderName);
+
+                return `
+                  <div data-drop-folder="${escapeHtml(folderName)}" class="rounded-3xl bg-white border-2 ${
+                    isExpanded ? 'border-[#F1992C] shadow-sm' : 'border-slate-200/90 hover:border-[#F1992C]/70 shadow-2xs'
+                  } transition-all overflow-hidden">
+                    <div data-toggle-drive-folder="${escapeHtml(folderName)}" class="p-4 sm:p-5 flex items-center justify-between gap-3 cursor-pointer select-none bg-gradient-to-r from-[#F1992C]/10 via-amber-50/40 to-white">
+                      <div class="flex items-center gap-3 min-w-0">
+                        <div class="w-11 h-11 rounded-2xl bg-[#F1992C] text-white flex items-center justify-center text-xl shadow-2xs shrink-0">
+                          ${isExpanded ? '📂' : '📁'}
+                        </div>
+                        <div class="min-w-0">
+                          <div class="flex items-center gap-2 flex-wrap">
+                            <h3 class="font-display font-extrabold text-base text-slate-900 truncate">${escapeHtml(folderName)}</h3>
+                            <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-900">${folderDecks.length} ${folderDecks.length === 1 ? 'deck' : 'decks'}</span>
+                            <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-white border border-slate-200 text-slate-600">${folderCardCount} cards</span>
+                          </div>
+                          <p class="text-[11px] text-slate-500 mt-0.5">Click to ${isExpanded ? 'collapse' : 'open'} folder or drag a deck here</p>
+                        </div>
+                      </div>
+                      <div class="flex items-center gap-2 shrink-0">
+                        <button type="button" data-filter-drive-folder="${escapeHtml(folderName)}" class="px-3 py-1.5 rounded-xl bg-white hover:bg-amber-100/70 border border-amber-200 text-xs font-bold text-[#b56d14]">
+                          Focus Folder
+                        </button>
+                        <span class="text-slate-400 font-bold text-sm px-1">${isExpanded ? '▾' : '▸'}</span>
+                      </div>
+                    </div>
+                    ${
+                      isExpanded
+                        ? `<div class="p-4 bg-stone-50/70 border-t border-slate-100 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+                            ${
+                              folderDecks.length > 0
+                                ? folderDecks.map(renderDriveDeckTile).join('')
+                                : '<p class="text-xs text-slate-400 col-span-full py-2">No decks inside this folder yet.</p>'
+                            }
+                          </div>`
+                        : ''
+                    }
+                  </div>
+                `;
+              })
+              .join('');
+
+            const uncategorizedSectionHtml =
+              uncategorizedDecks.length > 0
+                ? `
+                  <div class="space-y-3">
+                    <div class="flex items-center justify-between">
+                      <span class="text-xs font-extrabold uppercase tracking-wider text-slate-500">Decks Not in a Folder (${uncategorizedDecks.length})</span>
+                      <span class="text-[11px] text-slate-400">Drag any deck onto a folder above to organize it</span>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
+                      ${uncategorizedDecks.map(renderDriveDeckTile).join('')}
+                    </div>
+                  </div>
+                `
+                : '';
+
+            driveExplorerHtml = `
+              <div class="col-span-full space-y-5 pb-4 border-b border-slate-200/80">
+                ${
+                  allFolders.length > 0
+                    ? `<div class="space-y-3">
+                        <div class="flex items-center justify-between">
+                          <span class="text-xs font-extrabold uppercase tracking-wider text-[#b56d14]">Folders (${allFolders.length})</span>
+                          <span class="text-[11px] text-slate-400">Google Drive-style folder organization</span>
+                        </div>
+                        <div class="space-y-3">${foldersSectionHtml}</div>
+                      </div>`
+                    : ''
+                }
+                ${uncategorizedSectionHtml}
+              </div>
+              ${
+                visibleCards.length > 0
+                  ? `<div class="col-span-full pt-1 flex items-center justify-between">
+                      <span class="text-xs font-extrabold uppercase tracking-wider text-slate-500">All Flashcards (${visibleCards.length})</span>
+                    </div>`
+                  : ''
+              }
+            `;
+          }
+        }
+
+        // Show Folder Decks header cards if inside a focused folder or Shared With Me view
         let deckCardsHtml = '';
         if (!activeDeck && (state.selectedTagFilter || state.selectedDeckId === 'SHARED') && filteredDecks.length > 0) {
           deckCardsHtml = filteredDecks
@@ -2147,7 +2275,7 @@
             .join('');
         }
 
-        if (visibleCards.length === 0 && !deckCardsHtml) {
+        if (visibleCards.length === 0 && !deckCardsHtml && !driveExplorerHtml) {
           if (gridEl) {
             gridEl.innerHTML = '';
             gridEl.classList.add('hidden');
@@ -2224,7 +2352,66 @@
             })
             .join('');
 
-          gridEl.innerHTML = deckCardsHtml + cardsHtml;
+          gridEl.innerHTML = driveExplorerHtml + deckCardsHtml + cardsHtml;
+
+          // Bind Google Drive-style folder accordion, focus button, and drag-and-drop
+          gridEl.querySelectorAll('[data-toggle-drive-folder]').forEach((el) => {
+            el.addEventListener('click', (e) => {
+              if (e.target.closest('[data-filter-drive-folder]')) return;
+              const folderName = el.getAttribute('data-toggle-drive-folder');
+              if (state.expandedAllViewFolderNames.has(folderName)) {
+                state.expandedAllViewFolderNames.delete(folderName);
+              } else {
+                state.expandedAllViewFolderNames.add(folderName);
+              }
+              renderTeacherStudio();
+            });
+          });
+
+          gridEl.querySelectorAll('[data-filter-drive-folder]').forEach((btn) => {
+            btn.addEventListener('click', (e) => {
+              e.stopPropagation();
+              state.selectedTagFilter = btn.getAttribute('data-filter-drive-folder') || '';
+              renderAll();
+            });
+          });
+
+          gridEl.querySelectorAll('[data-drag-deck]').forEach((el) => {
+            el.addEventListener('dragstart', () => {
+              state.draggedDeckId = el.getAttribute('data-drag-deck');
+            });
+            el.addEventListener('dragend', () => {
+              state.draggedDeckId = null;
+            });
+          });
+
+          gridEl.querySelectorAll('[data-drop-folder]').forEach((folderEl) => {
+            folderEl.addEventListener('dragover', (e) => {
+              if (!state.draggedDeckId) return;
+              e.preventDefault();
+              folderEl.classList.add('ring-2', 'ring-[#F1992C]');
+            });
+            folderEl.addEventListener('dragleave', () => {
+              folderEl.classList.remove('ring-2', 'ring-[#F1992C]');
+            });
+            folderEl.addEventListener('drop', (e) => {
+              e.preventDefault();
+              folderEl.classList.remove('ring-2', 'ring-[#F1992C]');
+              const targetFolder = folderEl.getAttribute('data-drop-folder');
+              const deck = state.draggedDeckId ? getDeckById(state.draggedDeckId) : null;
+              if (deck && targetFolder) {
+                const existing = getDeckFolders(deck);
+                if (!existing.some((f) => f.toLowerCase() === targetFolder.toLowerCase())) {
+                  deck.folders = [...existing, targetFolder];
+                  state.expandedAllViewFolderNames.add(targetFolder);
+                  saveWorkspaceToCloud();
+                  renderAll();
+                  showToast(`Moved "${deck.name}" into folder "${targetFolder}"`);
+                }
+              }
+              state.draggedDeckId = null;
+            });
+          });
 
           gridEl.querySelectorAll('[data-open-deck-card]').forEach((el) => {
             el.addEventListener('click', () => {
