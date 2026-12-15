@@ -1019,6 +1019,7 @@
           </div>
           <div class="flex items-center justify-between gap-2">
             <button id="forceCloudPushBtn" type="button" class="px-4 py-2 rounded-xl bg-[#029AD7] hover:bg-[#0284BA] text-white font-bold text-xs shadow-2xs">Sync Now</button>
+            <button id="recoverCloudDataBtn" type="button" class="px-3.5 py-2 rounded-xl bg-[#F1992C] hover:bg-[#df8a20] text-white font-bold text-xs shadow-2xs" title="Scan all cloud app IDs for decks saved to your account">Recover Decks</button>
             <button id="cloudSignOutBtn" type="button" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs">Sign Out</button>
           </div>
         </div>
@@ -1565,46 +1566,117 @@
         state.isHydratingCloud = true;
         try {
           const isOwner = state.user && state.user.uid === targetUid && !isStudentMode;
-          const metaRef = isOwner
-            ? doc(db, 'artifacts', appId, 'users', targetUid, 'flashcardStudio', 'workspace')
-            : doc(db, 'artifacts', appId, 'public', 'data', 'teacherWorkspaces', targetUid);
-
-          const metaSnap = await getDoc(metaRef);
-          const metaData = metaSnap.exists() ? metaSnap.data() : {};
-
-          const decksCol = isOwner
-            ? collection(db, 'artifacts', appId, 'users', targetUid, 'flashcardDecks')
-            : collection(db, 'artifacts', appId, 'public', 'data', 'teacherWorkspaces', targetUid, 'decks');
-
-          const cardsCol = isOwner
-            ? collection(db, 'artifacts', appId, 'users', targetUid, 'flashcardCards')
-            : collection(db, 'artifacts', appId, 'public', 'data', 'teacherWorkspaces', targetUid, 'cards');
-
-          let [decksSnap, cardsSnap] = await Promise.all([getDocs(decksCol), getDocs(cardsCol)]);
-
-          // Fallback to public teacherWorkspaces if private collection is empty
-          if (isOwner && decksSnap.empty) {
-            const pubDecksCol = collection(db, 'artifacts', appId, 'public', 'data', 'teacherWorkspaces', targetUid, 'decks');
-            const pubCardsCol = collection(db, 'artifacts', appId, 'public', 'data', 'teacherWorkspaces', targetUid, 'cards');
-            const [pubDecksSnap, pubCardsSnap] = await Promise.all([getDocs(pubDecksCol), getDocs(pubCardsCol)]);
-            if (!pubDecksSnap.empty) {
-              decksSnap = pubDecksSnap;
-              cardsSnap = pubCardsSnap;
-            }
-          }
+          const candidateAppIds = Array.from(
+            new Set([appId, 'flashcard-studio-default', 'default-app-id'])
+          );
 
           let loadedDecks = [];
           let loadedCards = [];
+          let foundMetaData = {};
 
-          decksSnap.forEach((d) => loadedDecks.push(d.data()));
-          cardsSnap.forEach((c) => loadedCards.push(c.data()));
+          for (const candidateId of candidateAppIds) {
+            const metaRef = isOwner
+              ? doc(db, 'artifacts', candidateId, 'users', targetUid, 'flashcardStudio', 'workspace')
+              : doc(db, 'artifacts', candidateId, 'public', 'data', 'teacherWorkspaces', targetUid);
 
-          // Backward compatibility for legacy single-document schema
-          if (loadedDecks.length === 0 && Array.isArray(metaData.decks)) {
-            loadedDecks = metaData.decks;
+            const metaSnap = await getDoc(metaRef).catch(() => null);
+            const metaData = metaSnap && metaSnap.exists() ? metaSnap.data() : {};
+            if (Object.keys(metaData).length > 0 && Object.keys(foundMetaData).length === 0) {
+              foundMetaData = metaData;
+            }
+
+            const decksCol = isOwner
+              ? collection(db, 'artifacts', candidateId, 'users', targetUid, 'flashcardDecks')
+              : collection(db, 'artifacts', candidateId, 'public', 'data', 'teacherWorkspaces', targetUid, 'decks');
+
+            const cardsCol = isOwner
+              ? collection(db, 'artifacts', candidateId, 'users', targetUid, 'flashcardCards')
+              : collection(db, 'artifacts', candidateId, 'public', 'data', 'teacherWorkspaces', targetUid, 'cards');
+
+            let [decksSnap, cardsSnap] = await Promise.all([
+              getDocs(decksCol).catch(() => ({ empty: true, forEach: () => {} })),
+              getDocs(cardsCol).catch(() => ({ empty: true, forEach: () => {} }))
+            ]);
+
+            // Fallback to public teacherWorkspaces if private collection is empty
+            if (isOwner && decksSnap.empty) {
+              const pubDecksCol = collection(db, 'artifacts', candidateId, 'public', 'data', 'teacherWorkspaces', targetUid, 'decks');
+              const pubCardsCol = collection(db, 'artifacts', candidateId, 'public', 'data', 'teacherWorkspaces', targetUid, 'cards');
+              const [pubDecksSnap, pubCardsSnap] = await Promise.all([
+                getDocs(pubDecksCol).catch(() => ({ empty: true, forEach: () => {} })),
+                getDocs(pubCardsCol).catch(() => ({ empty: true, forEach: () => {} }))
+              ]);
+              if (!pubDecksSnap.empty) {
+                decksSnap = pubDecksSnap;
+                cardsSnap = pubCardsSnap;
+              }
+            }
+
+            decksSnap.forEach((d) => {
+              const data = d.data();
+              if (data && data.id && !loadedDecks.some((existing) => existing.id === data.id)) {
+                loadedDecks.push(data);
+              }
+            });
+            cardsSnap.forEach((c) => {
+              const data = c.data();
+              if (data && data.id && !loadedCards.some((existing) => existing.id === data.id)) {
+                loadedCards.push(data);
+              }
+            });
+
+            // Backward compatibility for legacy single-document schema
+            if (Array.isArray(metaData.decks)) {
+              metaData.decks.forEach((d) => {
+                if (d && d.id && !loadedDecks.some((existing) => existing.id === d.id)) {
+                  loadedDecks.push(d);
+                }
+              });
+            }
+            if (Array.isArray(metaData.cards)) {
+              metaData.cards.forEach((c) => {
+                if (c && c.id && !loadedCards.some((existing) => existing.id === c.id)) {
+                  loadedCards.push(c);
+                }
+              });
+            }
+
+            if (loadedDecks.length > 0 || loadedCards.length > 0) {
+              appId = candidateId;
+              break;
+            }
           }
-          if (loadedCards.length === 0 && Array.isArray(metaData.cards)) {
-            loadedCards = metaData.cards;
+
+          // Cross-appId collectionGroup recovery if decks were saved under an environment-specific appId
+          if (loadedDecks.length === 0) {
+            try {
+              const cgDecksSnap = await getDocs(
+                query(collectionGroup(db, 'decks'), where('ownerUid', '==', targetUid))
+              );
+              const recoveredDeckIds = new Set();
+              cgDecksSnap.forEach((dSnap) => {
+                const dData = dSnap.data();
+                if (dData && dData.id && !loadedDecks.some((e) => e.id === dData.id)) {
+                  loadedDecks.push(dData);
+                  recoveredDeckIds.add(dData.id);
+                  const pathSegments = dSnap.ref.path.split('/');
+                  if (pathSegments[0] === 'artifacts' && pathSegments[1]) {
+                    appId = pathSegments[1];
+                  }
+                }
+              });
+              if (recoveredDeckIds.size > 0) {
+                const cgCardsSnap = await getDocs(collectionGroup(db, 'cards'));
+                cgCardsSnap.forEach((cSnap) => {
+                  const cData = cSnap.data();
+                  if (cData && cData.id && recoveredDeckIds.has(cData.deckId) && !loadedCards.some((e) => e.id === cData.id)) {
+                    loadedCards.push(cData);
+                  }
+                });
+              }
+            } catch (cgErr) {
+              console.warn('Cross-appId recovery query skipped:', cgErr);
+            }
           }
 
           // Filter decks if student link specifies ?decks=id1,id2
@@ -1622,13 +1694,13 @@
           state.decks = loadedDecks;
           state.cards = loadedCards;
           if (!isStudentMode) {
-            state.publishedLinks = Array.isArray(metaData.publishedLinks) ? metaData.publishedLinks : [];
-            state.googleFormUrl = metaData.googleFormUrl || '';
+            state.publishedLinks = Array.isArray(foundMetaData.publishedLinks) ? foundMetaData.publishedLinks : [];
+            state.googleFormUrl = foundMetaData.googleFormUrl || '';
             if (state.user?.email) {
               await loadSharedCollaboratorDecks(state.user.email);
             }
-          } else if (metaData.googleFormUrl && !state.googleFormUrl) {
-            state.googleFormUrl = metaData.googleFormUrl;
+          } else if (foundMetaData.googleFormUrl && !state.googleFormUrl) {
+            state.googleFormUrl = foundMetaData.googleFormUrl;
           }
 
           state.practiceDeckIds = new Set(state.decks.map((d) => d.id));
@@ -1922,8 +1994,8 @@
         container.innerHTML = cardsToEdit
           .map((card, rowIdx) => {
             const defs = getCardDefinitions(card);
-            const primaryDef = defs[0] || { id: generateId('def'), text: '', image: '', audio: '' };
-            const secondaryDefs = defs.slice(1);
+            const editableDefs =
+              defs.length > 0 ? defs : [{ id: generateId('def'), text: '', image: '', audio: '' }];
 
             const deckOptions = state.decks
               .map(
@@ -1941,38 +2013,116 @@
                       ${deckOptions}
                     </select>
                   </div>
-                  <button type="button" data-bulk-delete="${escapeHtml(card.id)}" class="text-xs font-bold text-[#EB5E25] hover:underline">
-                    Delete Card
-                  </button>
-                </div>
-
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  <div>
-                    <label class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-400 mb-1">Front Word / Term</label>
-                    <input type="text" data-bulk-front value="${escapeHtml(card.front || '')}" placeholder="Term..." class="w-full px-3 py-2 rounded-xl bg-sky-50/50 border border-sky-200 text-sm font-bold text-slate-900 focus:outline-none focus:border-[#029AD7]" />
-                  </div>
-                  <div>
-                    <label class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-400 mb-1">Definition 1</label>
-                    <input type="text" data-bulk-def0 value="${escapeHtml(primaryDef.text || '')}" placeholder="Definition..." class="w-full px-3 py-2 rounded-xl bg-amber-50/50 border border-amber-200 text-sm text-slate-900 focus:outline-none focus:border-[#F1992C]" />
+                  <div class="flex items-center gap-3">
+                    <button type="button" data-bulk-add-def="${escapeHtml(card.id)}" class="text-xs font-bold text-[#029AD7] hover:underline">
+                      + Add Definition
+                    </button>
+                    <button type="button" data-bulk-delete="${escapeHtml(card.id)}" class="text-xs font-bold text-[#EB5E25] hover:underline">
+                      Delete Card
+                    </button>
                   </div>
                 </div>
 
-                ${
-                  secondaryDefs.length > 0
-                    ? `<div class="grid grid-cols-1 md:grid-cols-2 gap-2 pt-1">
-                        ${secondaryDefs
-                          .map(
-                            (sd, sIdx) => `
-                            <div>
-                              <label class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-400 mb-1">Definition ${sIdx + 2}</label>
-                              <input type="text" data-bulk-extra-def="${sIdx + 1}" value="${escapeHtml(sd.text || '')}" class="w-full px-3 py-1.5 rounded-xl bg-amber-50/30 border border-amber-200/80 text-xs text-slate-800" />
-                            </div>
-                          `
-                          )
-                          .join('')}
-                      </div>`
-                    : ''
-                }
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                  <!-- Front Column: Term + Front Image + Front Audio -->
+                  <div class="p-3 rounded-xl bg-sky-50/50 border border-sky-200/80 space-y-2.5">
+                    <div>
+                      <label class="block text-[10px] font-extrabold uppercase tracking-wider text-[#029AD7] mb-1">Front Word / Term</label>
+                      <input type="text" data-bulk-front value="${escapeHtml(card.front || '')}" placeholder="Term..." class="w-full px-3 py-2 rounded-xl bg-white border border-sky-200 text-sm font-bold text-slate-900 focus:outline-none focus:border-[#029AD7]" />
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-1.5">
+                      <label class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white hover:bg-sky-50 border border-slate-200 text-[11px] font-bold text-slate-700 cursor-pointer">
+                        <span>🖼️ ${card.frontImage ? 'Change Image' : 'Add Image'}</span>
+                        <input type="file" accept="image/*" data-bulk-front-img="${escapeHtml(card.id)}" class="hidden" />
+                      </label>
+                      <button type="button" data-bulk-front-rec="${escapeHtml(card.id)}" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white hover:bg-rose-50 border border-slate-200 text-[11px] font-bold text-slate-700">
+                        🎙️ Record Voice
+                      </button>
+                      <label class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white hover:bg-sky-50 border border-slate-200 text-[11px] font-bold text-slate-700 cursor-pointer">
+                        <span>📁 Upload Audio</span>
+                        <input type="file" accept="audio/*" data-bulk-front-audio="${escapeHtml(card.id)}" class="hidden" />
+                      </label>
+                      ${
+                        card.frontImage
+                          ? `<button type="button" data-bulk-clear-front-img="${escapeHtml(card.id)}" class="text-[11px] font-bold text-[#EB5E25] hover:underline">Remove Image</button>`
+                          : ''
+                      }
+                      ${
+                        card.frontAudio
+                          ? `<button type="button" data-bulk-clear-front-audio="${escapeHtml(card.id)}" class="text-[11px] font-bold text-[#EB5E25] hover:underline">Remove Audio</button>`
+                          : ''
+                      }
+                    </div>
+
+                    ${
+                      card.frontImage
+                        ? `<img src="${escapeHtml(card.frontImage)}" alt="Front visual" class="max-h-24 rounded-lg object-contain bg-white p-1 border border-sky-100" />`
+                        : ''
+                    }
+                    ${
+                      card.frontAudio
+                        ? `<audio src="${escapeHtml(card.frontAudio)}" controls class="w-full h-8"></audio>`
+                        : ''
+                    }
+                  </div>
+
+                  <!-- Back Column: Definitions + Per-Definition Images & Audio -->
+                  <div class="space-y-2.5">
+                    ${editableDefs
+                      .map(
+                        (def, dIdx) => `
+                        <div class="p-3 rounded-xl bg-amber-50/50 border border-amber-200/80 space-y-2">
+                          <div class="flex items-center justify-between">
+                            <label class="block text-[10px] font-extrabold uppercase tracking-wider text-[#b56d14]">Definition ${dIdx + 1}</label>
+                            ${
+                              editableDefs.length > 1
+                                ? `<button type="button" data-bulk-remove-def="${escapeHtml(card.id)}:${dIdx}" class="text-[11px] font-bold text-[#EB5E25] hover:underline">Remove</button>`
+                                : ''
+                            }
+                          </div>
+                          <input type="text" data-bulk-def-idx="${dIdx}" value="${escapeHtml(def.text || '')}" placeholder="Definition ${dIdx + 1}..." class="w-full px-3 py-2 rounded-xl bg-white border border-amber-200 text-sm text-slate-900 focus:outline-none focus:border-[#F1992C]" />
+
+                          <div class="flex flex-wrap items-center gap-1.5">
+                            <label class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white hover:bg-amber-50 border border-slate-200 text-[11px] font-bold text-slate-700 cursor-pointer">
+                              <span>🖼️ ${def.image ? 'Change Image' : 'Add Image'}</span>
+                              <input type="file" accept="image/*" data-bulk-def-img="${escapeHtml(card.id)}:${dIdx}" class="hidden" />
+                            </label>
+                            <button type="button" data-bulk-def-rec="${escapeHtml(card.id)}:${dIdx}" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white hover:bg-rose-50 border border-slate-200 text-[11px] font-bold text-slate-700">
+                              🎙️ Record Voice
+                            </button>
+                            <label class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white hover:bg-amber-50 border border-slate-200 text-[11px] font-bold text-slate-700 cursor-pointer">
+                              <span>📁 Upload Audio</span>
+                              <input type="file" accept="audio/*" data-bulk-def-audio="${escapeHtml(card.id)}:${dIdx}" class="hidden" />
+                            </label>
+                            ${
+                              def.image
+                                ? `<button type="button" data-bulk-clear-def-img="${escapeHtml(card.id)}:${dIdx}" class="text-[11px] font-bold text-[#EB5E25] hover:underline">Remove Image</button>`
+                                : ''
+                            }
+                            ${
+                              def.audio
+                                ? `<button type="button" data-bulk-clear-def-audio="${escapeHtml(card.id)}:${dIdx}" class="text-[11px] font-bold text-[#EB5E25] hover:underline">Remove Audio</button>`
+                                : ''
+                            }
+                          </div>
+
+                          ${
+                            def.image
+                              ? `<img src="${escapeHtml(def.image)}" alt="Definition ${dIdx + 1}" class="max-h-24 rounded-lg object-contain bg-white p-1 border border-amber-100" />`
+                              : ''
+                          }
+                          ${
+                            def.audio
+                              ? `<audio src="${escapeHtml(def.audio)}" controls class="w-full h-8"></audio>`
+                              : ''
+                          }
+                        </div>
+                      `
+                      )
+                      .join('')}
+                  </div>
+                </div>
               </div>
             `;
           })
@@ -1985,7 +2135,6 @@
             if (!card) return;
             const deckSel = rowEl.querySelector('[data-bulk-deck]');
             const frontInp = rowEl.querySelector('[data-bulk-front]');
-            const def0Inp = rowEl.querySelector('[data-bulk-def0]');
             if (deckSel) card.deckId = deckSel.value;
             if (frontInp) card.front = frontInp.value.trim();
 
@@ -1993,19 +2142,167 @@
             if (existingDefs.length === 0) {
               existingDefs.push({ id: generateId('def'), text: '', image: '', audio: '' });
             }
-            if (def0Inp) existingDefs[0].text = def0Inp.value.trim();
 
-            rowEl.querySelectorAll('[data-bulk-extra-def]').forEach((extraInp) => {
-              const idx = Number(extraInp.getAttribute('data-bulk-extra-def'));
-              if (existingDefs[idx]) existingDefs[idx].text = extraInp.value.trim();
+            rowEl.querySelectorAll('[data-bulk-def-idx]').forEach((defInp) => {
+              const idx = Number(defInp.getAttribute('data-bulk-def-idx'));
+              if (!existingDefs[idx]) {
+                existingDefs[idx] = { id: generateId('def'), text: '', image: '', audio: '' };
+              }
+              existingDefs[idx].text = defInp.value.trim();
             });
 
             card.definitions = existingDefs.filter((d) => d.text || d.image || d.audio);
           };
 
           rowEl.addEventListener('flushBulkRow', flushRow);
-          rowEl.querySelectorAll('input, select').forEach((inp) => {
+          rowEl.querySelectorAll('input[type="text"], select').forEach((inp) => {
             inp.addEventListener('change', flushRow);
+          });
+        });
+
+        // Front Image / Audio handlers in Bulk Editor
+        container.querySelectorAll('[data-bulk-front-img]').forEach((inp) => {
+          inp.addEventListener('change', (e) => {
+            const card = state.cards.find((c) => c.id === inp.getAttribute('data-bulk-front-img'));
+            const file = e.target.files?.[0];
+            if (!card || !file) return;
+            readFileAsDataUrl(file, (url) => {
+              card.frontImage = url;
+              renderTeacherStudio();
+            });
+          });
+        });
+        container.querySelectorAll('[data-bulk-clear-front-img]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const card = state.cards.find((c) => c.id === btn.getAttribute('data-bulk-clear-front-img'));
+            if (card) {
+              card.frontImage = '';
+              renderTeacherStudio();
+            }
+          });
+        });
+        container.querySelectorAll('[data-bulk-front-rec]').forEach((btn) => {
+          btn.addEventListener('click', (e) => {
+            const cardId = btn.getAttribute('data-bulk-front-rec');
+            const card = state.cards.find((c) => c.id === cardId);
+            if (!card) return;
+            toggleVoiceRecording(`bulk_front_${cardId}`, e.currentTarget, (url) => {
+              card.frontAudio = url;
+              renderTeacherStudio();
+            });
+          });
+        });
+        container.querySelectorAll('[data-bulk-front-audio]').forEach((inp) => {
+          inp.addEventListener('change', (e) => {
+            const card = state.cards.find((c) => c.id === inp.getAttribute('data-bulk-front-audio'));
+            const file = e.target.files?.[0];
+            if (!card || !file) return;
+            readFileAsDataUrl(file, (url) => {
+              card.frontAudio = url;
+              renderTeacherStudio();
+            });
+          });
+        });
+        container.querySelectorAll('[data-bulk-clear-front-audio]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const card = state.cards.find((c) => c.id === btn.getAttribute('data-bulk-clear-front-audio'));
+            if (card) {
+              card.frontAudio = '';
+              renderTeacherStudio();
+            }
+          });
+        });
+
+        // Definition Add / Remove / Image / Audio handlers in Bulk Editor
+        container.querySelectorAll('[data-bulk-add-def]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const card = state.cards.find((c) => c.id === btn.getAttribute('data-bulk-add-def'));
+            if (!card) return;
+            const defs = getCardDefinitions(card);
+            if (defs.length === 0) defs.push({ id: generateId('def'), text: '', image: '', audio: '' });
+            defs.push({ id: generateId('def'), text: '', image: '', audio: '' });
+            card.definitions = defs;
+            renderTeacherStudio();
+          });
+        });
+        container.querySelectorAll('[data-bulk-remove-def]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const [cardId, idxStr] = btn.getAttribute('data-bulk-remove-def').split(':');
+            const card = state.cards.find((c) => c.id === cardId);
+            if (!card) return;
+            const defs = getCardDefinitions(card);
+            defs.splice(Number(idxStr), 1);
+            card.definitions = defs;
+            renderTeacherStudio();
+          });
+        });
+        container.querySelectorAll('[data-bulk-def-img]').forEach((inp) => {
+          inp.addEventListener('change', (e) => {
+            const [cardId, idxStr] = inp.getAttribute('data-bulk-def-img').split(':');
+            const card = state.cards.find((c) => c.id === cardId);
+            const file = e.target.files?.[0];
+            if (!card || !file) return;
+            readFileAsDataUrl(file, (url) => {
+              const defs = getCardDefinitions(card);
+              const idx = Number(idxStr);
+              if (!defs[idx]) defs[idx] = { id: generateId('def'), text: '', image: '', audio: '' };
+              defs[idx].image = url;
+              card.definitions = defs;
+              renderTeacherStudio();
+            });
+          });
+        });
+        container.querySelectorAll('[data-bulk-clear-def-img]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const [cardId, idxStr] = btn.getAttribute('data-bulk-clear-def-img').split(':');
+            const card = state.cards.find((c) => c.id === cardId);
+            if (!card) return;
+            const defs = getCardDefinitions(card);
+            if (defs[Number(idxStr)]) defs[Number(idxStr)].image = '';
+            card.definitions = defs;
+            renderTeacherStudio();
+          });
+        });
+        container.querySelectorAll('[data-bulk-def-rec]').forEach((btn) => {
+          btn.addEventListener('click', (e) => {
+            const [cardId, idxStr] = btn.getAttribute('data-bulk-def-rec').split(':');
+            const card = state.cards.find((c) => c.id === cardId);
+            if (!card) return;
+            toggleVoiceRecording(`bulk_def_${cardId}_${idxStr}`, e.currentTarget, (url) => {
+              const defs = getCardDefinitions(card);
+              const idx = Number(idxStr);
+              if (!defs[idx]) defs[idx] = { id: generateId('def'), text: '', image: '', audio: '' };
+              defs[idx].audio = url;
+              card.definitions = defs;
+              renderTeacherStudio();
+            });
+          });
+        });
+        container.querySelectorAll('[data-bulk-def-audio]').forEach((inp) => {
+          inp.addEventListener('change', (e) => {
+            const [cardId, idxStr] = inp.getAttribute('data-bulk-def-audio').split(':');
+            const card = state.cards.find((c) => c.id === cardId);
+            const file = e.target.files?.[0];
+            if (!card || !file) return;
+            readFileAsDataUrl(file, (url) => {
+              const defs = getCardDefinitions(card);
+              const idx = Number(idxStr);
+              if (!defs[idx]) defs[idx] = { id: generateId('def'), text: '', image: '', audio: '' };
+              defs[idx].audio = url;
+              card.definitions = defs;
+              renderTeacherStudio();
+            });
+          });
+        });
+        container.querySelectorAll('[data-bulk-clear-def-audio]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const [cardId, idxStr] = btn.getAttribute('data-bulk-clear-def-audio').split(':');
+            const card = state.cards.find((c) => c.id === cardId);
+            if (!card) return;
+            const defs = getCardDefinitions(card);
+            if (defs[Number(idxStr)]) defs[Number(idxStr)].audio = '';
+            card.definitions = defs;
+            renderTeacherStudio();
           });
         });
 
@@ -2140,19 +2437,55 @@
           const uncategorizedDecks = state.decks.filter((d) => getDeckFolders(d).length === 0);
 
           const renderDriveDeckTile = (deck) => {
-            const cCount = state.cards.filter((c) => c.deckId === deck.id).length;
+            const deckCards = state.cards.filter((c) => c.deckId === deck.id);
+            const cCount = deckCards.length;
+            const isDeckExpanded = state.expandedAllViewDeckIds.has(deck.id);
+
             return `
-              <div draggable="true" data-drag-deck="${escapeHtml(deck.id)}" data-open-deck-card="${escapeHtml(deck.id)}" class="group rounded-2xl bg-white hover:bg-sky-50/40 border border-slate-200/90 hover:border-[#029AD7] p-4 shadow-2xs cursor-pointer transition-all flex items-center justify-between gap-3">
-                <div class="flex items-center gap-3 min-w-0">
-                  <div class="w-10 h-10 rounded-xl text-white flex items-center justify-center font-display font-extrabold text-sm shrink-0 shadow-2xs" style="background-color: ${escapeHtml(deck.color || '#029AD7')}">
-                    🗂️
+              <div draggable="true" data-drag-deck="${escapeHtml(deck.id)}" class="rounded-2xl bg-white border ${
+                isDeckExpanded ? 'border-[#029AD7] col-span-full shadow-sm' : 'border-slate-200/90 hover:border-[#029AD7] shadow-2xs'
+              } transition-all overflow-hidden">
+                <div data-open-deck-card="${escapeHtml(deck.id)}" class="group p-4 hover:bg-sky-50/40 cursor-pointer flex items-center justify-between gap-3">
+                  <div class="flex items-center gap-3 min-w-0">
+                    <div class="w-10 h-10 rounded-xl text-white flex items-center justify-center font-display font-extrabold text-sm shrink-0 shadow-2xs" style="background-color: ${escapeHtml(deck.color || '#029AD7')}">
+                      🗂️
+                    </div>
+                    <div class="min-w-0">
+                      <h4 class="font-display font-extrabold text-sm text-slate-900 truncate group-hover:text-[#029AD7] transition-colors">${escapeHtml(deck.name)}</h4>
+                      <p class="text-[11px] text-slate-500 truncate">${cCount} ${cCount === 1 ? 'card' : 'cards'}${deck.description ? ` • ${escapeHtml(deck.description)}` : ''}</p>
+                    </div>
                   </div>
-                  <div class="min-w-0">
-                    <h4 class="font-display font-extrabold text-sm text-slate-900 truncate group-hover:text-[#029AD7] transition-colors">${escapeHtml(deck.name)}</h4>
-                    <p class="text-[11px] text-slate-500 truncate">${cCount} ${cCount === 1 ? 'card' : 'cards'}${deck.description ? ` • ${escapeHtml(deck.description)}` : ''}</p>
+                  <div class="flex items-center gap-2 shrink-0">
+                    <button type="button" data-toggle-inline-deck="${escapeHtml(deck.id)}" class="px-2.5 py-1 rounded-lg bg-stone-100 hover:bg-sky-100 text-[11px] font-bold text-slate-700 hover:text-[#029AD7]">
+                      ${isDeckExpanded ? 'Hide Cards ▴' : 'Preview Cards ▾'}
+                    </button>
+                    <span class="text-xs font-bold text-[#029AD7]">Open →</span>
                   </div>
                 </div>
-                <span class="text-xs font-bold text-[#029AD7] shrink-0">Open →</span>
+                ${
+                  isDeckExpanded
+                    ? `<div class="p-4 bg-stone-50/80 border-t border-slate-100 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+                        ${
+                          deckCards.length > 0
+                            ? deckCards
+                                .map((c) => {
+                                  const defs = getCardDefinitions(c);
+                                  return `
+                                    <div class="p-3.5 rounded-2xl bg-white border border-slate-200/90 flex flex-col justify-between gap-2">
+                                      <div class="flex items-start justify-between gap-2">
+                                        <span class="font-display font-extrabold text-sm text-slate-900">${escapeHtml(c.front || '(Media Prompt)')}</span>
+                                        <button type="button" data-edit-card="${escapeHtml(c.id)}" class="text-xs font-bold text-[#029AD7] hover:underline shrink-0">Edit</button>
+                                      </div>
+                                      <p class="text-xs text-slate-600 line-clamp-2">${escapeHtml(defs.map((d) => d.text).filter(Boolean).join(' • ') || '(Visual/Audio Definition)')}</p>
+                                    </div>
+                                  `;
+                                })
+                                .join('')
+                            : '<p class="text-xs text-slate-400 col-span-full">No cards in this deck yet.</p>'
+                        }
+                      </div>`
+                    : ''
+                }
               </div>
             `;
           };
@@ -2414,9 +2747,22 @@
           });
 
           gridEl.querySelectorAll('[data-open-deck-card]').forEach((el) => {
-            el.addEventListener('click', () => {
+            el.addEventListener('click', (e) => {
+              if (e.target.closest('[data-toggle-inline-deck]')) return;
               state.selectedDeckId = el.getAttribute('data-open-deck-card');
               renderAll();
+            });
+          });
+          gridEl.querySelectorAll('[data-toggle-inline-deck]').forEach((btn) => {
+            btn.addEventListener('click', (e) => {
+              e.stopPropagation();
+              const deckId = btn.getAttribute('data-toggle-inline-deck');
+              if (state.expandedAllViewDeckIds.has(deckId)) {
+                state.expandedAllViewDeckIds.delete(deckId);
+              } else {
+                state.expandedAllViewDeckIds.add(deckId);
+              }
+              renderTeacherStudio();
             });
           });
           gridEl.querySelectorAll('[data-card-audio]').forEach((btn) => {
@@ -4764,6 +5110,20 @@
           }
         });
         document.getElementById('forceCloudPushBtn')?.addEventListener('click', triggerManualCloudSave);
+        document.getElementById('recoverCloudDataBtn')?.addEventListener('click', async () => {
+          if (!state.user) {
+            showToast('Sign in to your teacher account first');
+            return;
+          }
+          showToast('Scanning cloud workspaces for your saved decks...');
+          const ok = await loadTeacherCloudData(state.user.uid);
+          renderAll();
+          if (ok && state.decks.length > 0) {
+            showToast(`Recovered ${state.decks.length} deck(s) and ${state.cards.length} card(s)!`);
+          } else {
+            showToast('No additional decks found under this account UID.');
+          }
+        });
         const handleTeacherSignOut = async () => {
           if (auth) await signOut(auth).catch(() => {});
           state.user = null;
