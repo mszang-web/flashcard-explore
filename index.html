@@ -1194,6 +1194,7 @@
       let pendingSavePromise = null;
       let saveQueued = false;
       let pendingJoinHandled = false;
+
       /* --------------------------------------------------------------------------
          3. UTILITY HELPERS
       -------------------------------------------------------------------------- */
@@ -1274,7 +1275,12 @@
       }
 
       function getDeckById(deckId) {
-        return state.decks.find((d) => d.id === deckId) || null;
+        const target = String(deckId || '').trim();
+        return state.decks.find((d) => String(d.id || '').trim() === target) || null;
+      }
+
+      function sameId(a, b) {
+        return String(a || '').trim() === String(b || '').trim();
       }
 
       function getCardDefinitions(card) {
@@ -1425,8 +1431,8 @@
           updateCloudSyncUI('saving');
 
           const ownedDecks = state.decks.filter((d) => !d.sharedOwnerUid || d.sharedOwnerUid === uid);
-          const ownedDeckIds = new Set(ownedDecks.map((d) => d.id));
-          const ownedCards = state.cards.filter((c) => ownedDeckIds.has(c.deckId));
+          const ownedDeckIds = new Set(ownedDecks.map((d) => String(d.id || '').trim()));
+          const ownedCards = state.cards.filter((c) => ownedDeckIds.has(String(c.deckId || '').trim()));
           const sharedDecks = state.decks.filter((d) => d.sharedOwnerUid && d.sharedOwnerUid !== uid);
 
           const metaPayload = {
@@ -1496,28 +1502,30 @@
               )
             );
 
-            // 4. Clean up deleted owned decks & cards
-            const [existingDecksSnap, existingCardsSnap] = await Promise.all([
-              getDocs(privateDecksCol),
-              getDocs(privateCardsCol)
-            ]);
-            const cleanupOps = [];
-            existingDecksSnap.forEach((docSnap) => {
-              if (!ownedDeckIds.has(docSnap.id)) {
-                cleanupOps.push(deleteDoc(doc(privateDecksCol, docSnap.id)));
-                cleanupOps.push(deleteDoc(doc(publicDecksCol, docSnap.id)));
-                cleanupOps.push(deleteDoc(doc(sharedRegistryCol, `${uid}_${docSnap.id}`)).catch(() => {}));
+            // 4. Clean up deleted owned decks & cards (only if we successfully loaded decks)
+            if (ownedDecks.length > 0 || state.cards.length === 0) {
+              const [existingDecksSnap, existingCardsSnap] = await Promise.all([
+                getDocs(privateDecksCol),
+                getDocs(privateCardsCol)
+              ]);
+              const cleanupOps = [];
+              existingDecksSnap.forEach((docSnap) => {
+                if (!ownedDeckIds.has(String(docSnap.id || '').trim())) {
+                  cleanupOps.push(deleteDoc(doc(privateDecksCol, docSnap.id)));
+                  cleanupOps.push(deleteDoc(doc(publicDecksCol, docSnap.id)));
+                  cleanupOps.push(deleteDoc(doc(sharedRegistryCol, `${uid}_${docSnap.id}`)).catch(() => {}));
+                }
+              });
+              const activeCardSet = new Set(ownedCards.map((c) => String(c.id || '').trim()));
+              existingCardsSnap.forEach((docSnap) => {
+                if (!activeCardSet.has(String(docSnap.id || '').trim())) {
+                  cleanupOps.push(deleteDoc(doc(privateCardsCol, docSnap.id)));
+                  cleanupOps.push(deleteDoc(doc(publicCardsCol, docSnap.id)));
+                }
+              });
+              if (cleanupOps.length > 0) {
+                await Promise.all(cleanupOps);
               }
-            });
-            const activeCardSet = new Set(ownedCards.map((c) => c.id));
-            existingCardsSnap.forEach((docSnap) => {
-              if (!activeCardSet.has(docSnap.id)) {
-                cleanupOps.push(deleteDoc(doc(privateCardsCol, docSnap.id)));
-                cleanupOps.push(deleteDoc(doc(publicCardsCol, docSnap.id)));
-              }
-            });
-            if (cleanupOps.length > 0) {
-              await Promise.all(cleanupOps);
             }
 
             // 5. Sync any edits made to shared collaborator decks back to the owner's public deck/cards
@@ -1528,7 +1536,7 @@
               await setDoc(ownerDeckRef, cleanSharedDeck, { merge: true }).catch(() => {});
 
               const ownerCardsCol = collection(db, 'artifacts', appId, 'public', 'data', 'teacherWorkspaces', ownerUid, 'cards');
-              const sCards = state.cards.filter((c) => c.deckId === sDeck.id);
+              const sCards = state.cards.filter((c) => sameId(c.deckId, sDeck.id));
               await Promise.all(
                 sCards.map((sc) => setDoc(doc(ownerCardsCol, sc.id), sc, { merge: true }).catch(() => {}))
               );
@@ -1566,19 +1574,8 @@
           const dData = deckSnap.data();
           const resolvedDeckId = dData.id || deckId;
 
-          // If a collaborator opened via direct invite link and signed in with their email, ensure they're registered
-          if (fallbackEmail) {
-            const normEmail = fallbackEmail.trim().toLowerCase();
-            const existingCollabs = Array.isArray(dData.collaborators)
-              ? dData.collaborators.map((e) => String(e).trim().toLowerCase())
-              : [];
-            if (normEmail && !existingCollabs.includes(normEmail)) {
-              dData.collaborators = [...existingCollabs, normEmail];
-            }
-          }
-
-          const existingIdx = state.decks.findIndex((existing) => existing.id === resolvedDeckId);
-          const mergedDeck = { ...dData, id: resolvedDeckId, sharedOwnerUid: ownerUid };
+          const existingIdx = state.decks.findIndex((existing) => sameId(existing.id, resolvedDeckId));
+          const mergedDeck = { ...dData, id: String(resolvedDeckId).trim(), sharedOwnerUid: ownerUid };
           if (existingIdx >= 0) {
             state.decks[existingIdx] = mergedDeck;
           } else {
@@ -1590,15 +1587,19 @@
           const freshCards = [];
           ownerCardsSnap.forEach((cDoc) => {
             const cData = cDoc.data();
-            if (cData && String(cData.deckId || '').trim() === String(resolvedDeckId).trim()) {
-              freshCards.push({ ...cData, id: cData.id || cDoc.id, deckId: resolvedDeckId });
+            if (cData && sameId(cData.deckId, resolvedDeckId)) {
+              freshCards.push({
+                ...cData,
+                id: String(cData.id || cDoc.id).trim(),
+                deckId: String(resolvedDeckId).trim()
+              });
             }
           });
           // Only overwrite cards for this shared deck if Firestore actually returned cards
           // (or if we had none locally yet), preventing accidental card loss on transient read glitches
-          const existingDeckCards = state.cards.filter((c) => c.deckId === resolvedDeckId);
+          const existingDeckCards = state.cards.filter((c) => sameId(c.deckId, resolvedDeckId));
           if (freshCards.length > 0 || existingDeckCards.length === 0) {
-            state.cards = state.cards.filter((c) => c.deckId !== resolvedDeckId).concat(freshCards);
+            state.cards = state.cards.filter((c) => !sameId(c.deckId, resolvedDeckId)).concat(freshCards);
           }
           return true;
         } catch (err) {
@@ -1695,8 +1696,8 @@
 
             // Preserve any already-hydrated shared collaborator decks/cards while reloading owned workspace
             const existingSharedDecks = state.decks.filter((d) => Boolean(d.sharedOwnerUid));
-            const existingSharedDeckIds = new Set(existingSharedDecks.map((d) => d.id));
-            const existingSharedCards = state.cards.filter((c) => existingSharedDeckIds.has(c.deckId));
+            const existingSharedDeckIds = new Set(existingSharedDecks.map((d) => String(d.id || '').trim()));
+            const existingSharedCards = state.cards.filter((c) => existingSharedDeckIds.has(String(c.deckId || '').trim()));
 
             // Load v2 subcollection documents if present, or fall back to legacy inline arrays
             const decksCol = isOwner
@@ -1713,30 +1714,46 @@
 
             if (decksSnap && !decksSnap.empty) {
               const loadedDecks = [];
-              decksSnap.forEach((d) => loadedDecks.push(d.data()));
+              decksSnap.forEach((d) => {
+                const raw = d.data();
+                loadedDecks.push({ ...raw, id: String(raw.id || d.id).trim() });
+              });
               if (Array.isArray(data.deckIds) && data.deckIds.length > 0) {
-                const orderMap = new Map(data.deckIds.map((id, i) => [id, i]));
+                const orderMap = new Map(data.deckIds.map((id, i) => [String(id).trim(), i]));
                 loadedDecks.sort((a, b) => (orderMap.get(a.id) ?? 9999) - (orderMap.get(b.id) ?? 9999));
               }
               const loadedDeckIds = new Set(loadedDecks.map((d) => d.id));
-              state.decks = loadedDecks.concat(existingSharedDecks.filter((sd) => !loadedDeckIds.has(sd.id)));
+              state.decks = loadedDecks.concat(existingSharedDecks.filter((sd) => !loadedDeckIds.has(String(sd.id).trim())));
             } else if (Array.isArray(data.decks)) {
-              const loadedDeckIds = new Set(data.decks.map((d) => d.id));
-              state.decks = data.decks.concat(existingSharedDecks.filter((sd) => !loadedDeckIds.has(sd.id)));
+              const normalized = data.decks.map((d) => ({ ...d, id: String(d.id).trim() }));
+              const loadedDeckIds = new Set(normalized.map((d) => d.id));
+              state.decks = normalized.concat(existingSharedDecks.filter((sd) => !loadedDeckIds.has(String(sd.id).trim())));
             }
 
             if (cardsSnap && !cardsSnap.empty) {
               const loadedCards = [];
-              cardsSnap.forEach((c) => loadedCards.push(c.data()));
+              cardsSnap.forEach((c) => {
+                const raw = c.data();
+                loadedCards.push({
+                  ...raw,
+                  id: String(raw.id || c.id).trim(),
+                  deckId: String(raw.deckId || '').trim()
+                });
+              });
               if (Array.isArray(data.cardIds) && data.cardIds.length > 0) {
-                const orderMap = new Map(data.cardIds.map((id, i) => [id, i]));
+                const orderMap = new Map(data.cardIds.map((id, i) => [String(id).trim(), i]));
                 loadedCards.sort((a, b) => (orderMap.get(a.id) ?? 9999) - (orderMap.get(b.id) ?? 9999));
               }
               const loadedCardIds = new Set(loadedCards.map((c) => c.id));
-              state.cards = loadedCards.concat(existingSharedCards.filter((sc) => !loadedCardIds.has(sc.id)));
+              state.cards = loadedCards.concat(existingSharedCards.filter((sc) => !loadedCardIds.has(String(sc.id).trim())));
             } else if (Array.isArray(data.cards)) {
-              const loadedCardIds = new Set(data.cards.map((c) => c.id));
-              state.cards = data.cards.concat(existingSharedCards.filter((sc) => !loadedCardIds.has(sc.id)));
+              const normalizedCards = data.cards.map((c) => ({
+                ...c,
+                id: String(c.id).trim(),
+                deckId: String(c.deckId || '').trim()
+              }));
+              const loadedCardIds = new Set(normalizedCards.map((c) => c.id));
+              state.cards = normalizedCards.concat(existingSharedCards.filter((sc) => !loadedCardIds.has(String(sc.id).trim())));
             }
 
             if (isOwner && state.user?.email) {
@@ -1838,10 +1855,10 @@
          5. RENDERING: SIDEBAR, HEADER & SHARED LINKS
       -------------------------------------------------------------------------- */
       function renderSidebarDeckRowHtml(deck, isPracticeOrStudent, compactInFolder = false) {
-        const count = state.cards.filter((c) => c.deckId === deck.id).length;
+        const count = state.cards.filter((c) => sameId(c.deckId, deck.id)).length;
         const collabCount = Array.isArray(deck.collaborators) ? deck.collaborators.length : 0;
         const isSharedWithMe = Boolean(deck.sharedOwnerUid);
-        const isSelectedStudio = !isPracticeOrStudent && state.selectedDeckId === deck.id;
+        const isSelectedStudio = !isPracticeOrStudent && sameId(state.selectedDeckId, deck.id);
         const isCheckedStudent = isPracticeOrStudent && state.practiceDeckIds.has(deck.id);
 
         return `
@@ -2016,7 +2033,7 @@
                     state.selectedTagFilter.toLowerCase() === folderObj.name.toLowerCase();
                   const isFolderOpen =
                     state.expandedSidebarFolderNames.has(folderObj.name) ||
-                    folderObj.decks.some((d) => d.id === state.selectedDeckId) ||
+                    folderObj.decks.some((d) => sameId(d.id, state.selectedDeckId)) ||
                     isFolderSelected;
 
                   return `
@@ -2228,7 +2245,7 @@
         });
 
         listContainer.querySelectorAll('[data-deck-item]').forEach((el) => {
-          const deckId = el.getAttribute('data-deck-item');
+          const deckId = String(el.getAttribute('data-deck-item') || '').trim();
           el.addEventListener('click', async () => {
             if (isPracticeOrStudent) {
               if (state.practiceDeckIds.has(deckId)) {
@@ -2252,7 +2269,9 @@
                   deckId,
                   state.user?.email || ''
                 );
-                if (fetched) renderAll();
+                if (fetched && sameId(state.selectedDeckId, deckId)) {
+                  renderAll();
+                }
               }
             }
             closeMobileSidebar();
@@ -2297,17 +2316,18 @@
       -------------------------------------------------------------------------- */
       function getVisibleStudioCards() {
         const query = state.searchQuery.trim().toLowerCase();
-        const allowedDeckIds = new Set(getFilteredDecksByTag().map((d) => d.id));
+        const allowedDeckIds = new Set(getFilteredDecksByTag().map((d) => String(d.id || '').trim()));
 
         return state.cards.filter((card) => {
-          if (state.selectedDeckId !== 'ALL' && card.deckId !== state.selectedDeckId) {
+          const cardDeckId = String(card.deckId || '').trim();
+          if (state.selectedDeckId !== 'ALL' && !sameId(cardDeckId, state.selectedDeckId)) {
             return false;
           }
-          if (state.selectedDeckId === 'ALL' && state.selectedTagFilter && !allowedDeckIds.has(card.deckId)) {
+          if (state.selectedDeckId === 'ALL' && state.selectedTagFilter && !allowedDeckIds.has(cardDeckId)) {
             return false;
           }
           if (!query) return true;
-          const deck = getDeckById(card.deckId);
+          const deck = getDeckById(cardDeckId);
           const deckName = deck ? deck.name.toLowerCase() : '';
           const folderStr = deck ? getDeckFolders(deck).join(' ').toLowerCase() : '';
           const frontMatch = String(card.front || '').toLowerCase().includes(query);
@@ -2616,7 +2636,7 @@
       }
 
       function renderDriveDeckItemHtml(deck, contextKey = 'root') {
-        const deckCards = state.cards.filter((c) => c.deckId === deck.id);
+        const deckCards = state.cards.filter((c) => sameId(c.deckId, deck.id));
         const expandKey = `${contextKey}::${deck.id}`;
         const isExpanded = state.expandedAllViewDeckIds.has(expandKey);
         const collabs = Array.isArray(deck.collaborators) ? deck.collaborators : [];
@@ -4940,9 +4960,9 @@
           };
 
           if (activeDeckOnly) {
-            const matching = state.cards.filter((c) => c.deckId === state.selectedDeckId).sort(compareFrontWord);
+            const matching = state.cards.filter((c) => sameId(c.deckId, state.selectedDeckId)).sort(compareFrontWord);
             let mIdx = 0;
-            state.cards = state.cards.map((c) => (c.deckId === state.selectedDeckId ? matching[mIdx++] : c));
+            state.cards = state.cards.map((c) => (sameId(c.deckId, state.selectedDeckId) ? matching[mIdx++] : c));
           } else {
             state.cards.sort(compareFrontWord);
           }
