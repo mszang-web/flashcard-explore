@@ -1937,10 +1937,10 @@
                 .map((d) => renderSidebarDeckRowHtml(d, isPracticeOrStudent, false))
                 .join('');
 
-        const primarySectionLabel = isPracticeOrStudent ? "Decks I'm Practicing" : 'My Decks';
+        const primarySectionLabel = isPracticeOrStudent ? 'Decks to practice' : 'My Decks';
 
         listContainer.innerHTML = `
-          <!-- Section 1: My Decks / Decks I'm Practicing -->
+          <!-- Section 1: My Decks / Decks to practice -->
           <div class="pt-1.5 space-y-1.5">
             <button
               type="button"
@@ -4487,24 +4487,49 @@
 
         // Hide teacher-only header & sidebar creation actions when in student practice view
         if (csvBtn) {
-          csvBtn.classList.toggle('hidden', isPracticeOrStudent);
-          csvBtn.classList.toggle('md:inline-flex', !isPracticeOrStudent);
+          if (isPracticeOrStudent) {
+            csvBtn.classList.add('hidden');
+            csvBtn.classList.remove('md:inline-flex');
+          } else {
+            csvBtn.classList.remove('hidden');
+            csvBtn.classList.add('md:inline-flex');
+          }
         }
         if (linksBtn) {
-          linksBtn.classList.toggle('hidden', isPracticeOrStudent);
-          linksBtn.classList.toggle('inline-flex', !isPracticeOrStudent);
+          if (isPracticeOrStudent) {
+            linksBtn.classList.add('hidden');
+            linksBtn.classList.remove('inline-flex');
+          } else {
+            linksBtn.classList.remove('hidden');
+            linksBtn.classList.add('inline-flex');
+          }
         }
         if (publishBtn) {
-          publishBtn.classList.toggle('hidden', isStudentMode);
-          publishBtn.classList.toggle('inline-flex', !isStudentMode);
+          if (isStudentMode) {
+            publishBtn.classList.add('hidden');
+            publishBtn.classList.remove('inline-flex');
+          } else {
+            publishBtn.classList.remove('hidden');
+            publishBtn.classList.add('inline-flex');
+          }
         }
         if (sidebarNewFolderBtn) {
-          sidebarNewFolderBtn.classList.toggle('hidden', isPracticeOrStudent);
-          sidebarNewFolderBtn.classList.toggle('inline-flex', !isPracticeOrStudent);
+          if (isPracticeOrStudent) {
+            sidebarNewFolderBtn.classList.add('hidden');
+            sidebarNewFolderBtn.classList.remove('inline-flex');
+          } else {
+            sidebarNewFolderBtn.classList.remove('hidden');
+            sidebarNewFolderBtn.classList.add('inline-flex');
+          }
         }
         if (sidebarNewDeckBtn) {
-          sidebarNewDeckBtn.classList.toggle('hidden', isPracticeOrStudent);
-          sidebarNewDeckBtn.classList.toggle('inline-flex', !isPracticeOrStudent);
+          if (isPracticeOrStudent) {
+            sidebarNewDeckBtn.classList.add('hidden');
+            sidebarNewDeckBtn.classList.remove('inline-flex');
+          } else {
+            sidebarNewDeckBtn.classList.remove('hidden');
+            sidebarNewDeckBtn.classList.add('inline-flex');
+          }
         }
 
         if (studioBtn) {
@@ -5470,16 +5495,25 @@
         if (isStudentMode) {
           const roleBadge = document.getElementById('roleBadge');
           const subtitle = document.getElementById('headerSubtitle');
+          const csvBtnEl = document.getElementById('openCsvModalBtn');
+          const linksBtnEl = document.getElementById('switchToLinksBtn');
+          const publishBtnEl = document.getElementById('openPublishModalBtn');
+          const saveCloudBtnEl = document.getElementById('headerSaveCloudBtn');
+          const newFolderBtnEl = document.getElementById('sidebarNewFolderBtn');
+          const newDeckBtnEl = document.getElementById('sidebarNewDeckBtn');
+          const accountBtnEl = document.getElementById('openCloudAccountBtn');
+          const signOutBtnEl = document.getElementById('headerSignOutBtn');
+
           document.getElementById('modeSwitcherPill')?.classList.add('hidden');
-          document.getElementById('openCsvModalBtn')?.classList.add('hidden');
-          document.getElementById('openPublishModalBtn')?.classList.add('hidden');
-          document.getElementById('switchToLinksBtn')?.classList.add('hidden');
-          document.getElementById('headerSaveCloudBtn')?.classList.add('hidden');
-          document.getElementById('sidebarNewFolderBtn')?.classList.add('hidden');
-          document.getElementById('sidebarNewDeckBtn')?.classList.add('hidden');
+          if (csvBtnEl) { csvBtnEl.classList.add('hidden'); csvBtnEl.classList.remove('md:inline-flex'); }
+          if (publishBtnEl) { publishBtnEl.classList.add('hidden'); publishBtnEl.classList.remove('inline-flex'); }
+          if (linksBtnEl) { linksBtnEl.classList.add('hidden'); linksBtnEl.classList.remove('inline-flex'); }
+          if (saveCloudBtnEl) { saveCloudBtnEl.classList.add('hidden'); saveCloudBtnEl.classList.remove('inline-flex'); }
+          if (newFolderBtnEl) { newFolderBtnEl.classList.add('hidden'); newFolderBtnEl.classList.remove('inline-flex'); }
+          if (newDeckBtnEl) { newDeckBtnEl.classList.add('hidden'); newDeckBtnEl.classList.remove('inline-flex'); }
           document.getElementById('sidebarBackupFooter')?.classList.add('hidden');
-          document.getElementById('openCloudAccountBtn')?.classList.add('hidden');
-          document.getElementById('headerSignOutBtn')?.classList.add('hidden');
+          if (accountBtnEl) { accountBtnEl.classList.add('hidden'); accountBtnEl.classList.remove('inline-flex'); }
+          if (signOutBtnEl) { signOutBtnEl.classList.add('hidden'); signOutBtnEl.classList.remove('inline-flex'); }
           if (roleBadge) roleBadge.textContent = 'Student Practice Hub';
           if (subtitle) subtitle.textContent = 'Interactive Flashcards, Matching & Spelling Practice';
 
