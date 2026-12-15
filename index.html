@@ -1496,7 +1496,20 @@
               )
             );
 
-            // 4. Sync any updates made to shared collaborator decks back to the original owner's deck & cards
+            // 4. Clean up deleted owned decks & cards
+            const [existingDecksSnap, existingCardsSnap] = await Promise.all([
+              getDocs(privateDecksCol),
+              getDocs(privateCardsCol)
+            ]);
+            const cleanupOps = [];
+            existingDecksSnap.forEach((docSnap) => {
+              if (!ownedDeckIds.has(docSnap.id)) {
+                cleanupOps.push(deleteDoc(doc(privateDecksCol, docSnap.id)));
+                cleanupOps.push(deleteDoc(doc(publicDecksCol, docSnap.id)));
+                cleanupOps.push(deleteDoc(doc(sharedRegistryCol, `${uid}_${docSnap.id}`)).catch(() => {}));
+              }
+            });
+            const activeCardSet = new Set(ownedCards.map((c) => c.id));
             existingCardsSnap.forEach((docSnap) => {
               if (!activeCardSet.has(docSnap.id)) {
                 cleanupOps.push(deleteDoc(doc(privateCardsCol, docSnap.id)));
@@ -1505,6 +1518,20 @@
             });
             if (cleanupOps.length > 0) {
               await Promise.all(cleanupOps);
+            }
+
+            // 5. Sync any edits made to shared collaborator decks back to the owner's public deck/cards
+            for (const sDeck of sharedDecks) {
+              const ownerUid = sDeck.sharedOwnerUid;
+              const ownerDeckRef = doc(db, 'artifacts', appId, 'public', 'data', 'teacherWorkspaces', ownerUid, 'decks', sDeck.id);
+              const { sharedOwnerUid, ...cleanSharedDeck } = sDeck;
+              await setDoc(ownerDeckRef, cleanSharedDeck, { merge: true }).catch(() => {});
+
+              const ownerCardsCol = collection(db, 'artifacts', appId, 'public', 'data', 'teacherWorkspaces', ownerUid, 'cards');
+              const sCards = state.cards.filter((c) => c.deckId === sDeck.id);
+              await Promise.all(
+                sCards.map((sc) => setDoc(doc(ownerCardsCol, sc.id), sc, { merge: true }).catch(() => {}))
+              );
             }
 
             updateCloudSyncUI('saved');
@@ -1575,29 +1602,63 @@
       }
 
       async function loadSharedCollaboratorDecks(userEmail) {
-        if (!db || !userEmail || isStudentMode) return;
+        if (!db || !userEmail || isStudentMode) return 0;
         const normalizedEmail = userEmail.trim().toLowerCase();
+        let loadedCount = 0;
         try {
-          // Query top-level public sharedDecks collection (no composite or collectionGroup index needed)
+          // Primary lookup: top-level public sharedDecks registry
           const sharedRegistryCol = collection(db, 'artifacts', appId, 'public', 'data', 'sharedDecks');
           const snap = await getDocs(sharedRegistryCol);
           const matches = [];
+          const seenKeys = new Set();
+
           snap.forEach((regDoc) => {
             const rData = regDoc.data();
             const collabs = Array.isArray(rData.collaborators)
               ? rData.collaborators.map((e) => String(e).trim().toLowerCase())
               : [];
             if (collabs.includes(normalizedEmail) && rData.ownerUid && rData.deckId) {
-              matches.push({ ownerUid: rData.ownerUid, deckId: rData.deckId });
+              const key = `${rData.ownerUid}_${rData.deckId}`;
+              if (!seenKeys.has(key)) {
+                seenKeys.add(key);
+                matches.push({ ownerUid: rData.ownerUid, deckId: rData.deckId });
+              }
             }
           });
 
+          // Fallback lookup: query decks subcollections directly if registry entry wasn't written yet
+          if (matches.length === 0) {
+            try {
+              const cgQuery = query(
+                collectionGroup(db, 'decks'),
+                where('collaborators', 'array-contains', normalizedEmail)
+              );
+              const cgSnap = await getDocs(cgQuery);
+              cgSnap.forEach((dDoc) => {
+                const dData = dDoc.data();
+                const ownerUid = dData.ownerUid || dDoc.ref.parent?.parent?.id;
+                const deckId = dData.id || dDoc.id;
+                if (ownerUid && deckId && ownerUid !== state.user?.uid) {
+                  const key = `${ownerUid}_${deckId}`;
+                  if (!seenKeys.has(key)) {
+                    seenKeys.add(key);
+                    matches.push({ ownerUid, deckId });
+                  }
+                }
+              });
+            } catch (_) {
+              // Ignore if collectionGroup index is not enabled
+            }
+          }
+
           for (const m of matches) {
-            await fetchSingleSharedDeckFromOwner(m.ownerUid, m.deckId, normalizedEmail);
+            const ok = await fetchSingleSharedDeckFromOwner(m.ownerUid, m.deckId, normalizedEmail);
+            if (ok) loadedCount += 1;
           }
         } catch (err) {
           console.warn('Shared collaborator decks lookup skipped:', err);
         }
+        return loadedCount;
       }
 
       async function loadTeacherCloudData(uid) {
@@ -2011,17 +2072,29 @@
               ? ''
               : `<!-- Section 2: Decks Shared with Me -->
                 <div class="pt-2 mt-2 border-t border-slate-100 space-y-1.5">
-                  <button
-                    type="button"
-                    id="toggleSidebarSharedDecksBtn"
-                    class="w-full flex items-center justify-between px-2 py-1.5 rounded-lg hover:bg-slate-100 text-left transition-colors"
-                  >
-                    <span class="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-[#029AD7]">
-                      <span class="text-[9px] transition-transform ${state.sidebarSharedDecksCollapsed ? '' : 'rotate-90'}">▶</span>
-                      <span>Shared with Me</span>
-                    </span>
-                    <span class="text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-sky-50 text-[#029AD7]">${sharedDecks.length}</span>
-                  </button>
+                  <div class="flex items-center justify-between gap-1">
+                    <button
+                      type="button"
+                      id="toggleSidebarSharedDecksBtn"
+                      class="flex-1 flex items-center justify-between px-2 py-1.5 rounded-lg hover:bg-slate-100 text-left transition-colors"
+                    >
+                      <span class="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-[#029AD7]">
+                        <span class="text-[9px] transition-transform ${state.sidebarSharedDecksCollapsed ? '' : 'rotate-90'}">▶</span>
+                        <span>Shared with Me</span>
+                      </span>
+                      <span class="text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-sky-50 text-[#029AD7]">${sharedDecks.length}</span>
+                    </button>
+                    <button
+                      type="button"
+                      id="refreshSharedDecksBtn"
+                      title="Check for newly shared decks"
+                      class="p-1.5 rounded-lg text-slate-400 hover:text-[#029AD7] hover:bg-sky-50 transition-colors"
+                    >
+                      <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                      </svg>
+                    </button>
+                  </div>
                   ${
                     state.sidebarSharedDecksCollapsed
                       ? ''
@@ -2039,6 +2112,18 @@
         document.getElementById('toggleSidebarSharedDecksBtn')?.addEventListener('click', () => {
           state.sidebarSharedDecksCollapsed = !state.sidebarSharedDecksCollapsed;
           renderSidebar();
+        });
+
+        document.getElementById('refreshSharedDecksBtn')?.addEventListener('click', async () => {
+          if (!state.user?.email) {
+            showToast('Sign in with your teacher email to load shared decks');
+            return;
+          }
+          showToast('Checking for shared decks...');
+          const found = await loadSharedCollaboratorDecks(state.user.email);
+          state.practiceDeckIds = new Set(state.decks.map((d) => d.id));
+          renderAll();
+          showToast(found > 0 ? `Synced ${found} shared deck(s)!` : 'No new shared decks found for your email.');
         });
 
         // Folder expand/collapse & drop targets in sidebar
@@ -4616,58 +4701,6 @@
               : 'inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-orange-50 text-slate-700 hover:text-[#EB5E25] border border-slate-200 font-bold text-xs shadow-2xs transition-all';
           }
         }
-        if (linksBtn) {
-          if (isPracticeOrStudent) {
-            linksBtn.classList.add('hidden');
-            linksBtn.classList.remove('inline-flex');
-          } else {
-            linksBtn.classList.remove('hidden');
-            linksBtn.classList.add('inline-flex');
-          }
-        }
-        if (publishBtn) {
-          if (isStudentMode) {
-            publishBtn.classList.add('hidden');
-            publishBtn.classList.remove('inline-flex');
-          } else {
-            publishBtn.classList.remove('hidden');
-            publishBtn.classList.add('inline-flex');
-          }
-        }
-        if (sidebarNewFolderBtn) {
-          if (isPracticeOrStudent) {
-            sidebarNewFolderBtn.classList.add('hidden');
-            sidebarNewFolderBtn.classList.remove('inline-flex');
-          } else {
-            sidebarNewFolderBtn.classList.remove('hidden');
-            sidebarNewFolderBtn.classList.add('inline-flex');
-          }
-        }
-        if (sidebarNewDeckBtn) {
-          if (isPracticeOrStudent) {
-            sidebarNewDeckBtn.classList.add('hidden');
-            sidebarNewDeckBtn.classList.remove('inline-flex');
-          } else {
-            sidebarNewDeckBtn.classList.remove('hidden');
-            sidebarNewDeckBtn.classList.add('inline-flex');
-          }
-        }
-
-        if (studioBtn) {
-          studioBtn.className = state.activeView === 'studio'
-            ? 'px-3 py-1.5 rounded-xl text-xs font-bold bg-[#029AD7] text-white shadow-2xs transition-all'
-            : 'px-3 py-1.5 rounded-xl text-xs font-bold text-slate-600 hover:text-slate-900 transition-all';
-        }
-        if (practiceBtn) {
-          practiceBtn.className = state.activeView === 'practice'
-            ? 'px-3 py-1.5 rounded-xl text-xs font-bold bg-[#029AD7] text-white shadow-2xs transition-all'
-            : 'px-3 py-1.5 rounded-xl text-xs font-bold text-slate-600 hover:text-slate-900 transition-all';
-        }
-        if (linksBtn) {
-          linksBtn.className = state.activeView === 'links'
-            ? 'inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#EB5E25] text-white font-bold text-xs shadow-2xs transition-all'
-            : 'inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-orange-50 text-slate-700 hover:text-[#EB5E25] border border-slate-200 font-bold text-xs shadow-2xs transition-all';
-        }
 
         renderAll();
       }
@@ -5619,6 +5652,8 @@
           await saveWorkspaceToCloud();
           showToast('Workspace pushed to cloud');
         });
+        document.getElementById('headerSaveCloudBtn')?.addEventListener('click', triggerManualCloudSave);
+
         const handleTeacherSignOut = async () => {
           if (auth) await signOut(auth).catch(() => {});
           state.user = null;
