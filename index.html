@@ -1567,15 +1567,31 @@
       async function fetchSingleSharedDeckFromOwner(ownerUid, deckId, fallbackEmail = '') {
         if (!db || !ownerUid || !deckId) return false;
         if (state.user && ownerUid === state.user.uid) return false;
+        const targetDeckId = String(deckId).trim();
         try {
-          const deckRef = doc(db, 'artifacts', appId, 'public', 'data', 'teacherWorkspaces', ownerUid, 'decks', deckId);
+          const deckRef = doc(db, 'artifacts', appId, 'public', 'data', 'teacherWorkspaces', ownerUid, 'decks', targetDeckId);
           const deckSnap = await getDoc(deckRef);
-          if (!deckSnap.exists()) return false;
-          const dData = deckSnap.data();
-          const resolvedDeckId = dData.id || deckId;
+          let dData = deckSnap.exists() ? deckSnap.data() : null;
 
-          const existingIdx = state.decks.findIndex((existing) => sameId(existing.id, resolvedDeckId));
-          const mergedDeck = { ...dData, id: String(resolvedDeckId).trim(), sharedOwnerUid: ownerUid };
+          // Fallback: check owner's root teacherWorkspaces doc if deck subdoc wasn't found by ID
+          const ownerWorkspaceRef = doc(db, 'artifacts', appId, 'public', 'data', 'teacherWorkspaces', ownerUid);
+          let ownerWorkspaceData = null;
+          if (!dData) {
+            const wsSnap = await getDoc(ownerWorkspaceRef);
+            if (wsSnap.exists()) {
+              ownerWorkspaceData = wsSnap.data();
+              if (Array.isArray(ownerWorkspaceData.decks)) {
+                dData = ownerWorkspaceData.decks.find((d) => sameId(d.id, targetDeckId)) || null;
+              }
+            }
+          }
+          if (!dData) return false;
+
+          const resolvedDeckId = String(dData.id || targetDeckId).trim();
+          const matchIds = new Set([targetDeckId, resolvedDeckId]);
+
+          const existingIdx = state.decks.findIndex((existing) => matchIds.has(String(existing.id || '').trim()));
+          const mergedDeck = { ...dData, id: resolvedDeckId, sharedOwnerUid: ownerUid };
           if (existingIdx >= 0) {
             state.decks[existingIdx] = mergedDeck;
           } else {
@@ -1583,23 +1599,49 @@
           }
 
           const ownerCardsCol = collection(db, 'artifacts', appId, 'public', 'data', 'teacherWorkspaces', ownerUid, 'cards');
-          const ownerCardsSnap = await getDocs(ownerCardsCol);
-          const freshCards = [];
-          ownerCardsSnap.forEach((cDoc) => {
-            const cData = cDoc.data();
-            if (cData && sameId(cData.deckId, resolvedDeckId)) {
-              freshCards.push({
-                ...cData,
-                id: String(cData.id || cDoc.id).trim(),
-                deckId: String(resolvedDeckId).trim()
+          const ownerCardsSnap = await getDocs(ownerCardsCol).catch(() => null);
+          const freshCardsMap = new Map();
+
+          if (ownerCardsSnap && !ownerCardsSnap.empty) {
+            ownerCardsSnap.forEach((cDoc) => {
+              const cData = cDoc.data();
+              if (cData && matchIds.has(String(cData.deckId || '').trim())) {
+                const cId = String(cData.id || cDoc.id).trim();
+                freshCardsMap.set(cId, {
+                  ...cData,
+                  id: cId,
+                  deckId: resolvedDeckId
+                });
+              }
+            });
+          }
+
+          // Also check legacy inline cards array on owner's teacherWorkspaces document if subcollection had none
+          if (freshCardsMap.size === 0) {
+            if (!ownerWorkspaceData) {
+              const wsSnap = await getDoc(ownerWorkspaceRef).catch(() => null);
+              if (wsSnap && wsSnap.exists()) ownerWorkspaceData = wsSnap.data();
+            }
+            if (ownerWorkspaceData && Array.isArray(ownerWorkspaceData.cards)) {
+              ownerWorkspaceData.cards.forEach((cData) => {
+                if (cData && matchIds.has(String(cData.deckId || '').trim())) {
+                  const cId = String(cData.id || generateId('card')).trim();
+                  freshCardsMap.set(cId, {
+                    ...cData,
+                    id: cId,
+                    deckId: resolvedDeckId
+                  });
+                }
               });
             }
-          });
-          // Only overwrite cards for this shared deck if Firestore actually returned cards
-          // (or if we had none locally yet), preventing accidental card loss on transient read glitches
-          const existingDeckCards = state.cards.filter((c) => sameId(c.deckId, resolvedDeckId));
+          }
+
+          const freshCards = Array.from(freshCardsMap.values());
+          const existingDeckCards = state.cards.filter((c) => matchIds.has(String(c.deckId || '').trim()));
           if (freshCards.length > 0 || existingDeckCards.length === 0) {
-            state.cards = state.cards.filter((c) => !sameId(c.deckId, resolvedDeckId)).concat(freshCards);
+            state.cards = state.cards
+              .filter((c) => !matchIds.has(String(c.deckId || '').trim()))
+              .concat(freshCards);
           }
           return true;
         } catch (err) {
@@ -1724,7 +1766,7 @@
               }
               const loadedDeckIds = new Set(loadedDecks.map((d) => d.id));
               state.decks = loadedDecks.concat(existingSharedDecks.filter((sd) => !loadedDeckIds.has(String(sd.id).trim())));
-            } else if (Array.isArray(data.decks)) {
+            } else if (Array.isArray(data.decks) && data.decks.length > 0) {
               const normalized = data.decks.map((d) => ({ ...d, id: String(d.id).trim() }));
               const loadedDeckIds = new Set(normalized.map((d) => d.id));
               state.decks = normalized.concat(existingSharedDecks.filter((sd) => !loadedDeckIds.has(String(sd.id).trim())));
@@ -1746,7 +1788,7 @@
               }
               const loadedCardIds = new Set(loadedCards.map((c) => c.id));
               state.cards = loadedCards.concat(existingSharedCards.filter((sc) => !loadedCardIds.has(String(sc.id).trim())));
-            } else if (Array.isArray(data.cards)) {
+            } else if (Array.isArray(data.cards) && data.cards.length > 0) {
               const normalizedCards = data.cards.map((c) => ({
                 ...c,
                 id: String(c.id).trim(),
@@ -1823,10 +1865,14 @@
           }
 
           onAuthStateChanged(auth, async (user) => {
+            const prevUid = state.user?.uid || null;
             state.user = user || null;
             if (user && !isStudentMode) {
               state.teacherUid = user.uid;
-              await loadTeacherCloudData(user.uid);
+              // Only re-hydrate from cloud on initial sign-in or user switch (not token refresh)
+              if (prevUid !== user.uid || state.decks.length === 0) {
+                await loadTeacherCloudData(user.uid);
+              }
               if (joinOwnerParam && joinDeckParam && !pendingJoinHandled) {
                 pendingJoinHandled = true;
                 const joined = await fetchSingleSharedDeckFromOwner(joinOwnerParam, joinDeckParam, user.email || '');
@@ -1835,7 +1881,9 @@
                   showToast('Shared deck added to "Shared with Me"!');
                 }
               }
-              state.practiceDeckIds = new Set(state.decks.map((d) => d.id));
+              if (state.practiceDeckIds.size === 0) {
+                state.practiceDeckIds = new Set(state.decks.map((d) => d.id));
+              }
               renderAll();
             }
             updateCloudSyncUI();
@@ -2260,6 +2308,9 @@
             } else {
               state.selectedDeckId = deckId;
               state.selectedTagFilter = '';
+              state.searchQuery = '';
+              const searchInput = document.getElementById('studioSearchInput');
+              if (searchInput) searchInput.value = '';
               renderAll();
               // If this is a shared deck, refresh its latest cards from the owner in the background
               const clickedDeck = getDeckById(deckId);
