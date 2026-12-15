@@ -1337,15 +1337,16 @@
           }
           if (btnLabel) btnLabel.textContent = state.user.email ? state.user.email.split('@')[0] : 'Synced';
           if (headerSaveBtn && headerSaveLabel) {
+            const isPracticeOrStudent = isStudentMode || state.activeView === 'practice';
             if (syncState === 'saving') {
               headerSaveLabel.textContent = 'Saving...';
-              headerSaveBtn.className = 'inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#F1992C] text-white font-bold text-xs shadow-2xs transition-all';
+              headerSaveBtn.className = `${isPracticeOrStudent ? 'hidden' : 'inline-flex'} items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#F1992C] text-white font-bold text-xs shadow-2xs transition-all`;
             } else if (syncState === 'error') {
               headerSaveLabel.textContent = 'Retry Save';
-              headerSaveBtn.className = 'inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#EB5E25] hover:opacity-90 text-white font-bold text-xs shadow-2xs transition-all';
+              headerSaveBtn.className = `${isPracticeOrStudent ? 'hidden' : 'inline-flex'} items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#EB5E25] hover:opacity-90 text-white font-bold text-xs shadow-2xs transition-all`;
             } else {
               headerSaveLabel.textContent = 'Saved ✓';
-              headerSaveBtn.className = 'inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#93A458] hover:bg-[#7f8f49] text-white font-bold text-xs shadow-2xs transition-all active:scale-95';
+              headerSaveBtn.className = `${isPracticeOrStudent ? 'hidden' : 'inline-flex'} items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#93A458] hover:bg-[#7f8f49] text-white font-bold text-xs shadow-2xs transition-all active:scale-95`;
             }
           }
           if (sidebarStatus) {
@@ -1369,8 +1370,9 @@
           if (dot) dot.className = 'w-2.5 h-2.5 rounded-full bg-white';
           if (btnLabel) btnLabel.textContent = 'Create Account or Login';
           if (headerSaveBtn && headerSaveLabel) {
+            const isPracticeOrStudent = isStudentMode || state.activeView === 'practice';
             headerSaveLabel.textContent = 'Save to Cloud';
-            headerSaveBtn.className = 'inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold text-xs shadow-2xs transition-all';
+            headerSaveBtn.className = `${isPracticeOrStudent ? 'hidden' : 'inline-flex'} items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold text-xs shadow-2xs transition-all`;
           }
           if (sidebarStatus) {
             sidebarStatus.textContent = 'Not Signed In';
@@ -4476,6 +4478,7 @@
         const linksBtn = document.getElementById('switchToLinksBtn');
         const csvBtn = document.getElementById('openCsvModalBtn');
         const publishBtn = document.getElementById('openPublishModalBtn');
+        const saveCloudBtn = document.getElementById('headerSaveCloudBtn');
         const sidebarNewFolderBtn = document.getElementById('sidebarNewFolderBtn');
         const sidebarNewDeckBtn = document.getElementById('sidebarNewDeckBtn');
 
@@ -4493,6 +4496,62 @@
           } else {
             csvBtn.classList.remove('hidden');
             csvBtn.classList.add('md:inline-flex');
+          }
+        }
+        if (saveCloudBtn) {
+          if (isPracticeOrStudent) {
+            saveCloudBtn.classList.add('hidden');
+            saveCloudBtn.classList.remove('inline-flex');
+          } else {
+            saveCloudBtn.classList.remove('hidden');
+            saveCloudBtn.classList.add('inline-flex');
+          }
+        }
+        if (publishBtn) {
+          if (isStudentMode) {
+            publishBtn.classList.add('hidden');
+            publishBtn.classList.remove('inline-flex');
+          } else {
+            publishBtn.classList.remove('hidden');
+            publishBtn.classList.add('inline-flex');
+          }
+        }
+        if (sidebarNewFolderBtn) {
+          if (isPracticeOrStudent) {
+            sidebarNewFolderBtn.classList.add('hidden');
+            sidebarNewFolderBtn.classList.remove('inline-flex');
+          } else {
+            sidebarNewFolderBtn.classList.remove('hidden');
+            sidebarNewFolderBtn.classList.add('inline-flex');
+          }
+        }
+        if (sidebarNewDeckBtn) {
+          if (isPracticeOrStudent) {
+            sidebarNewDeckBtn.classList.add('hidden');
+            sidebarNewDeckBtn.classList.remove('inline-flex');
+          } else {
+            sidebarNewDeckBtn.classList.remove('hidden');
+            sidebarNewDeckBtn.classList.add('inline-flex');
+          }
+        }
+
+        if (studioBtn) {
+          studioBtn.className = state.activeView === 'studio'
+            ? 'px-3 py-1.5 rounded-xl text-xs font-bold bg-[#029AD7] text-white shadow-2xs transition-all'
+            : 'px-3 py-1.5 rounded-xl text-xs font-bold text-slate-600 hover:text-slate-900 transition-all';
+        }
+        if (practiceBtn) {
+          practiceBtn.className = state.activeView === 'practice'
+            ? 'px-3 py-1.5 rounded-xl text-xs font-bold bg-[#029AD7] text-white shadow-2xs transition-all'
+            : 'px-3 py-1.5 rounded-xl text-xs font-bold text-slate-600 hover:text-slate-900 transition-all';
+        }
+        if (linksBtn) {
+          if (isPracticeOrStudent) {
+            linksBtn.className = 'hidden items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-orange-50 text-slate-700 hover:text-[#EB5E25] border border-slate-200 font-bold text-xs shadow-2xs transition-all';
+          } else {
+            linksBtn.className = state.activeView === 'links'
+              ? 'inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#EB5E25] text-white font-bold text-xs shadow-2xs transition-all'
+              : 'inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-orange-50 text-slate-700 hover:text-[#EB5E25] border border-slate-200 font-bold text-xs shadow-2xs transition-all';
           }
         }
         if (linksBtn) {
