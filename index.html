@@ -404,12 +404,12 @@
                 <div id="practiceDropdownTagFilterWrap" class="hidden p-2 rounded-xl bg-stone-50 border border-slate-200/80 space-y-1.5">
                   <div class="flex items-center justify-between">
                     <span class="text-[10px] font-extrabold uppercase tracking-wider text-[#958E8C]">Filter by Folder</span>
-                    <button id="clearPracticeTagFilterBtn" type="button" class="hidden text-[10px] font-bold text-[#EB5E25] hover:underline">Reset</button>
-                  </div>
-                  <div id="practiceDropdownTagChips" class="flex flex-wrap gap-1"></div>
-                </div>
-
-                <div id="practiceDeckChecklist" class="max-h-60 overflow-y-auto space-y-1"></div>
+              <!-- Difficulty: Standard, Hard Mode, Hard Mode v2, Super Hard Mode -->
+              <div class="bg-stone-100 p-1 rounded-xl flex flex-wrap items-center text-xs font-bold gap-0.5">
+                <button id="matchDifficultyStandardBtn" type="button" class="px-3 py-1.5 rounded-lg bg-white text-slate-900 shadow-2xs" title="1 pair per card, labeled & color-coded">Standard</button>
+                <button id="matchDifficultyHardBtn" type="button" class="px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900" title="Every definition becomes a pair, labeled & color-coded">Hard Mode</button>
+                <button id="matchDifficultyHard2Btn" type="button" class="px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900" title="1 pair per card, no Term/Definition labels, uniform card color">Hard Mode v2</button>
+                <button id="matchDifficultySuperHardBtn" type="button" class="px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900" title="Every definition becomes a pair, no Term/Definition labels, uniform card color">Super Hard Mode</button>
               </div>
             </div>
 
@@ -3343,21 +3343,23 @@
 
         const shuffled = [...cards].sort(() => Math.random() - 0.5);
         const chosen = state.matchingPairCount === 'ALL' ? shuffled : shuffled.slice(0, state.matchingPairCount);
+        const expandAllDefinitions = state.matchingDifficulty === 'hard' || state.matchingDifficulty === 'superhard';
 
         const tiles = [];
         let pairCounter = 0;
         chosen.forEach((card) => {
           const defs = getCardDefinitions(card);
-          const usableDefs =
-            state.matchingDifficulty === 'hard'
-              ? defs.length > 0
-                ? defs
-                : [{ text: '(No definition)' }]
-              : [defs[0] || { text: '(No definition)' }];
+          const usableDefs = expandAllDefinitions
+            ? defs.length > 0
+              ? defs
+              : [{ text: '(No definition)' }]
+            : [defs[0] || { text: '(No definition)' }];
 
           usableDefs.forEach((def) => {
             pairCounter += 1;
-            const pairKey = state.matchingDifficulty === 'hard' ? `term_${String(card.front || '').trim().toLowerCase()}` : `card_${card.id}_${pairCounter}`;
+            const pairKey = expandAllDefinitions
+              ? `term_${String(card.front || '').trim().toLowerCase()}`
+              : `card_${card.id}_${pairCounter}`;
             tiles.push({
               tileId: generateId('tile_f'),
               pairKey,
@@ -3411,6 +3413,10 @@
         setToggleStyle('matchStyleMemoryBtn', state.matchingStyle === 'memory');
         setToggleStyle('matchDifficultyStandardBtn', state.matchingDifficulty === 'standard');
         setToggleStyle('matchDifficultyHardBtn', state.matchingDifficulty === 'hard');
+        setToggleStyle('matchDifficultyHard2Btn', state.matchingDifficulty === 'hard2');
+        setToggleStyle('matchDifficultySuperHardBtn', state.matchingDifficulty === 'superhard');
+
+        const hideSideCues = state.matchingDifficulty === 'hard2' || state.matchingDifficulty === 'superhard';
 
         grid.innerHTML = state.matchingTiles
           .map((tile) => {
@@ -3434,17 +3440,23 @@
               `;
             }
 
-            return `
-              <button type="button" data-match-tile="${escapeHtml(tile.tileId)}" class="min-h-[115px] p-3.5 rounded-2xl border-2 text-center flex flex-col items-center justify-center gap-1.5 transition-all ${
-                isSelected
-                  ? 'bg-sky-100 border-[#029AD7] ring-2 ring-[#029AD7]/30 scale-[1.02]'
-                  : tile.side === 'front'
-                  ? 'bg-white hover:bg-sky-50/70 border-sky-200 text-slate-900'
-                  : 'bg-amber-50/80 hover:bg-amber-100/60 border-amber-200 text-slate-800'
-              }">
-                <span class="px-2 py-0.5 rounded-full text-[9px] font-extrabold uppercase ${
+            const tileSurfaceClass = isSelected
+              ? 'bg-sky-100 border-[#029AD7] ring-2 ring-[#029AD7]/30 scale-[1.02]'
+              : hideSideCues
+              ? 'bg-white hover:bg-slate-50 border-slate-200 text-slate-900'
+              : tile.side === 'front'
+              ? 'bg-white hover:bg-sky-50/70 border-sky-200 text-slate-900'
+              : 'bg-amber-50/80 hover:bg-amber-100/60 border-amber-200 text-slate-800';
+
+            const sideBadgeHtml = hideSideCues
+              ? ''
+              : `<span class="px-2 py-0.5 rounded-full text-[9px] font-extrabold uppercase ${
                   tile.side === 'front' ? 'bg-sky-100 text-[#029AD7]' : 'bg-amber-200/70 text-amber-900'
-                }">${tile.side === 'front' ? 'Term' : 'Definition'}</span>
+                }">${tile.side === 'front' ? 'Term' : 'Definition'}</span>`;
+
+            return `
+              <button type="button" data-match-tile="${escapeHtml(tile.tileId)}" class="min-h-[115px] p-3.5 rounded-2xl border-2 text-center flex flex-col items-center justify-center gap-1.5 transition-all ${tileSurfaceClass}">
+                ${sideBadgeHtml}
                 ${tile.image ? `<img src="${escapeHtml(tile.image)}" alt="" class="max-h-14 rounded-lg object-contain" />` : ''}
                 <div class="text-xs sm:text-sm font-bold line-clamp-3">${escapeHtml(tile.text)}</div>
               </button>
@@ -5143,6 +5155,14 @@
         });
         document.getElementById('matchDifficultyHardBtn')?.addEventListener('click', () => {
           state.matchingDifficulty = 'hard';
+          initMatchingGame();
+        });
+        document.getElementById('matchDifficultyHard2Btn')?.addEventListener('click', () => {
+          state.matchingDifficulty = 'hard2';
+          initMatchingGame();
+        });
+        document.getElementById('matchDifficultySuperHardBtn')?.addEventListener('click', () => {
+          state.matchingDifficulty = 'superhard';
           initMatchingGame();
         });
         document.getElementById('restartMatchingBtn')?.addEventListener('click', initMatchingGame);
