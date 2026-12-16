@@ -404,12 +404,12 @@
                 <div id="practiceDropdownTagFilterWrap" class="hidden p-2 rounded-xl bg-stone-50 border border-slate-200/80 space-y-1.5">
                   <div class="flex items-center justify-between">
                     <span class="text-[10px] font-extrabold uppercase tracking-wider text-[#958E8C]">Filter by Folder</span>
-              <!-- Difficulty: Standard, Hard Mode, Hard Mode v2, Super Hard Mode -->
-              <div class="bg-stone-100 p-1 rounded-xl flex flex-wrap items-center text-xs font-bold gap-0.5">
-                <button id="matchDifficultyStandardBtn" type="button" class="px-3 py-1.5 rounded-lg bg-white text-slate-900 shadow-2xs" title="1 pair per card, labeled & color-coded">Standard</button>
-                <button id="matchDifficultyHardBtn" type="button" class="px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900" title="Every definition becomes a pair, labeled & color-coded">Hard Mode</button>
-                <button id="matchDifficultyHard2Btn" type="button" class="px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900" title="1 pair per card, no Term/Definition labels, uniform card color">Hard Mode v2</button>
-                <button id="matchDifficultySuperHardBtn" type="button" class="px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900" title="Every definition becomes a pair, no Term/Definition labels, uniform card color">Super Hard Mode</button>
+                    <button id="clearPracticeDropdownTagBtn" type="button" class="hidden text-[10px] font-bold text-[#EB5E25] hover:underline">Reset</button>
+                  </div>
+                  <div id="practiceDropdownTagChips" class="flex flex-wrap gap-1"></div>
+                </div>
+
+                <div id="practiceDeckChecklist" class="max-h-52 overflow-y-auto space-y-1"></div>
               </div>
             </div>
 
@@ -505,10 +505,12 @@
                 <button id="matchStyleMemoryBtn" type="button" class="px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900">Memory Flip</button>
               </div>
 
-              <!-- Difficulty: Standard vs Hard Mode (Multiple Definitions) -->
-              <div class="bg-stone-100 p-1 rounded-xl flex items-center text-xs font-bold" title="Hard Mode creates a term tile for every definition and allows matching with any valid definition for that word">
-                <button id="matchDifficultyStandardBtn" type="button" class="px-3 py-1.5 rounded-lg bg-white text-slate-900 shadow-2xs">Standard</button>
-                <button id="matchDifficultyHardBtn" type="button" class="px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900">Hard Mode</button>
+              <!-- Difficulty: Standard, Hard Mode, Hard Mode v2, Super Hard Mode -->
+              <div class="bg-stone-100 p-1 rounded-xl flex flex-wrap items-center text-xs font-bold gap-0.5">
+                <button id="matchDifficultyStandardBtn" type="button" class="px-3 py-1.5 rounded-lg bg-white text-slate-900 shadow-2xs" title="1 pair per card, labeled & color-coded">Standard</button>
+                <button id="matchDifficultyHardBtn" type="button" class="px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900" title="Every definition becomes a pair, labeled & color-coded">Hard Mode</button>
+                <button id="matchDifficultyHard2Btn" type="button" class="px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900" title="1 pair per card, no Term/Definition labels, uniform card color">Hard Mode v2</button>
+                <button id="matchDifficultySuperHardBtn" type="button" class="px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900" title="Every definition becomes a pair, no Term/Definition labels, uniform card color">Super Hard Mode</button>
               </div>
             </div>
 
@@ -3470,9 +3472,27 @@
       }
 
       function handleMatchTileClick(tileId) {
-        if (state.matchingLocked) return;
         const tile = state.matchingTiles.find((t) => t.tileId === tileId);
-        if (!tile || tile.matched || state.matchingSelectedTileIds.includes(tileId)) return;
+        if (!tile || tile.matched) return;
+
+        // If 2 unmatched tiles were left face-up in Memory Flip, hide them as soon as the student clicks a card
+        if (state.matchingSelectedTileIds.length === 2) {
+          const [prevA, prevB] = state.matchingSelectedTileIds;
+          const wasAlreadyOpen = prevA === tileId || prevB === tileId;
+          if (state.matchingStyle === 'memory') {
+            state.matchingTiles.forEach((t) => {
+              if (!t.matched) t.revealed = false;
+            });
+          }
+          state.matchingSelectedTileIds = [];
+          state.matchingLocked = false;
+          if (wasAlreadyOpen) {
+            renderMatchingGrid();
+            return;
+          }
+        }
+
+        if (state.matchingSelectedTileIds.includes(tileId)) return;
 
         tile.revealed = true;
         state.matchingSelectedTileIds.push(tileId);
@@ -3492,18 +3512,8 @@
             if (state.matchingMatchedCount === state.matchingTotalPairs) {
               showToast('🎉 All pairs matched!');
             }
-          } else {
-            state.matchingLocked = true;
-            state.matchingResetTimer = setTimeout(() => {
-              if (state.matchingStyle === 'memory') {
-                if (tileA && !tileA.matched) tileA.revealed = false;
-                if (tileB && !tileB.matched) tileB.revealed = false;
-              }
-              state.matchingSelectedTileIds = [];
-              state.matchingLocked = false;
-              renderMatchingGrid();
-            }, 850);
           }
+          // Otherwise, keep both cards visible until the student clicks the next card (or clicks "Hide Unmatched")
         }
       }
 
