@@ -841,13 +841,13 @@
     </div>
   </div>
 
-  <!-- ==================== MODAL 2C: CREATE FOLDER ==================== -->
+  <!-- ==================== MODAL 2C: CREATE / EDIT FOLDER ==================== -->
   <div id="createFolderModal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-white w-full max-w-md rounded-3xl border border-slate-200 shadow-2xl overflow-hidden">
       <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
         <div class="flex items-center gap-2">
-          <span class="w-8 h-8 rounded-xl bg-amber-100 text-[#b56d14] flex items-center justify-center text-base">📁</span>
-          <h3 class="font-display font-extrabold text-lg text-slate-900">Create New Folder</h3>
+          <span id="folderModalHeaderIcon" class="w-8 h-8 rounded-xl bg-amber-100 text-[#b56d14] flex items-center justify-center text-base">📁</span>
+          <h3 id="folderModalTitle" class="font-display font-extrabold text-lg text-slate-900">Create New Folder</h3>
         </div>
         <button id="closeCreateFolderModalBtn" type="button" class="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100">
           <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -861,14 +861,30 @@
           <input id="newFolderNameInput" type="text" placeholder="e.g., Unit 1, Reading Group A, Quarter 2" class="w-full px-3.5 py-2.5 text-sm font-semibold bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#F1992C]" />
           <p class="text-[11px] text-slate-500 mt-1.5">Once created, you can drag and drop any deck into this folder.</p>
         </div>
+
+        <div class="space-y-2.5">
+          <div class="flex items-center justify-between">
+            <label class="block text-xs font-bold uppercase tracking-wider text-slate-500">Folder Color</label>
+            <label for="folderCustomColorInput" class="inline-flex items-center gap-1.5 text-xs font-bold text-[#029AD7] hover:underline cursor-pointer">
+              <span>Custom Color:</span>
+              <input id="folderCustomColorInput" type="color" value="#F1992C" class="w-6 h-6 rounded-md border border-slate-200 cursor-pointer bg-transparent p-0" title="Choose custom folder color" />
+            </label>
+          </div>
+          <div id="folderColorSwatches" class="flex flex-wrap gap-2"></div>
+        </div>
       </div>
-      <div class="px-6 py-4 border-t border-slate-100 bg-slate-50/70 flex items-center justify-end gap-2">
-        <button id="cancelCreateFolderBtn" type="button" class="px-4 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 font-bold text-xs">
-          Cancel
+      <div class="px-6 py-4 border-t border-slate-100 bg-slate-50/70 flex items-center justify-between gap-2">
+        <button id="deleteFolderBtn" type="button" class="hidden px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-[#EB5E25] font-bold text-xs transition-colors">
+          Delete Folder
         </button>
-        <button id="saveCreateFolderBtn" type="button" class="px-5 py-2 rounded-xl bg-[#F1992C] hover:bg-[#df8a20] text-white font-bold text-xs shadow-2xs">
-          Create Folder
-        </button>
+        <div class="flex items-center gap-2 ml-auto">
+          <button id="cancelCreateFolderBtn" type="button" class="px-4 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 font-bold text-xs">
+            Cancel
+          </button>
+          <button id="saveCreateFolderBtn" type="button" class="px-5 py-2 rounded-xl bg-[#F1992C] hover:bg-[#df8a20] text-white font-bold text-xs shadow-2xs">
+            Create Folder
+          </button>
+        </div>
       </div>
     </div>
   </div>
@@ -945,16 +961,16 @@
         <!-- Step 1A: Select Folders -->
         <div id="publishFoldersSection" class="space-y-2">
           <div class="flex items-center justify-between">
-            <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Select Folders</span>
-            <span class="text-[11px] text-[#958E8C]">Checking a folder selects all decks inside it</span>
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Folders &amp; Decks Inside Them</span>
+            <span class="text-[11px] text-[#958E8C]">Expand a folder to check/uncheck specific decks</span>
           </div>
-          <div id="publishFolderChecklist" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+          <div id="publishFolderChecklist" class="space-y-2"></div>
         </div>
 
         <!-- Step 1B: Select Individual Decks -->
         <div class="space-y-2">
           <div class="flex items-center justify-between">
-            <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Select Decks</span>
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-500">All Decks (Quick Toggle)</span>
             <div class="flex items-center gap-2">
               <button id="publishSelectAllDecksBtn" type="button" class="text-xs font-bold text-[#029AD7] hover:underline">Select All</button>
               <span class="text-slate-300">|</span>
@@ -1117,6 +1133,7 @@
       const isStudentMode = urlParams.get('mode') === 'student';
       const cloudTeacherUidParam = urlParams.get('teacher');
       const allowedDecksParam = urlParams.get('decks');
+      const sharedLinkIdParam = urlParams.get('linkId');
       const joinOwnerParam = urlParams.get('owner');
       const joinDeckParam = urlParams.get('joinDeck');
 
@@ -1127,6 +1144,7 @@
         decks: [],
         cards: [],
         customFolders: [],
+        folderColors: {},
         selectedDeckId: 'ALL',
         selectedTagFilter: '',
         activeView: isStudentMode ? 'practice' : 'studio',
@@ -1161,10 +1179,15 @@
         draggedDeckId: null,
         editingCardId: null,
         editingDeckId: null,
+        editingFolderName: null,
+        selectedFolderColor: '#F1992C',
         editingDeckCollaborators: [],
         selectedDeckColor: DECK_COLORS[0].hex,
         inlineNewDeckColor: DECK_COLORS[0].hex,
         publishSelectedDeckIds: new Set(),
+        publishExpandedFolderNames: new Set(),
+        editingTrackedLinkId: null,
+        expandedTrackedLinkIds: new Set(),
         builderFrontImage: '',
         builderFrontAudio: '',
         builderDefinitions: [],
@@ -1253,6 +1276,21 @@
           getDeckFolders(d).forEach((f) => set.add(f));
         });
         return Array.from(set).sort((a, b) => a.localeCompare(b));
+      }
+
+      function getFolderColor(folderName) {
+        if (!folderName) return '#F1992C';
+        const key = String(folderName).trim().toLowerCase();
+        if (state.folderColors && state.folderColors[key]) {
+          return state.folderColors[key];
+        }
+        return '#F1992C';
+      }
+
+      function setFolderColor(folderName, colorHex) {
+        if (!folderName) return;
+        if (!state.folderColors) state.folderColors = {};
+        state.folderColors[String(folderName).trim().toLowerCase()] = colorHex || '#F1992C';
       }
 
       function getCardDefinitions(card) {
@@ -1411,6 +1449,7 @@
               ownerUid: uid,
               ownerEmail: (state.user.email || '').toLowerCase(),
               customFolders: state.customFolders || [],
+              folderColors: state.folderColors || {},
               publishedLinks: state.publishedLinks || [],
               googleFormUrl: state.googleFormUrl || '',
               deckIds: ownedDecks.map((d) => d.id),
@@ -1504,6 +1543,19 @@
                 )
               );
             }
+
+            // 5. Sync live dynamic shared links to public subcollection so students see toggled decks immediately
+            const publicLinksCol = collection(db, 'artifacts', appId, 'public', 'data', 'teacherWorkspaces', uid, 'sharedLinks');
+            await Promise.all(
+              (state.publishedLinks || []).map((linkItem) =>
+                setDoc(doc(publicLinksCol, String(linkItem.id).trim()), {
+                  ...linkItem,
+                  id: String(linkItem.id).trim(),
+                  ownerUid: uid,
+                  updatedAt: Date.now()
+                })
+              )
+            );
 
             updateCloudSyncUi('Saved ✓', true);
           } catch (err) {
@@ -1675,6 +1727,7 @@
 
           const data = wsSnap && wsSnap.exists() ? wsSnap.data() : {};
           if (Array.isArray(data.customFolders)) state.customFolders = data.customFolders;
+          if (data.folderColors && typeof data.folderColors === 'object') state.folderColors = data.folderColors;
           if (Array.isArray(data.publishedLinks)) state.publishedLinks = data.publishedLinks;
           if (typeof data.googleFormUrl === 'string') state.googleFormUrl = data.googleFormUrl;
 
@@ -1735,15 +1788,37 @@
             showToast('Joined shared deck!');
           }
 
-          if (allowedDecksParam) {
-            const allowedSet = new Set(
+          let activeAllowedSet = null;
+          if (sharedLinkIdParam && !isOwner) {
+            try {
+              const linkSnap = await getDoc(
+                doc(db, 'artifacts', appId, 'public', 'data', 'teacherWorkspaces', targetUid, 'sharedLinks', sharedLinkIdParam)
+              );
+              if (linkSnap.exists() && Array.isArray(linkSnap.data()?.activeDeckIds)) {
+                activeAllowedSet = new Set(
+                  linkSnap.data().activeDeckIds.map((id) => String(id).trim()).filter(Boolean)
+                );
+                if (linkSnap.data().googleFormUrl) {
+                  state.googleFormUrl = linkSnap.data().googleFormUrl;
+                }
+              }
+            } catch (linkErr) {
+              console.warn('Could not fetch live sharedLink config:', linkErr);
+            }
+          }
+
+          if (!activeAllowedSet && allowedDecksParam) {
+            activeAllowedSet = new Set(
               allowedDecksParam
                 .split(',')
                 .map((id) => id.trim())
                 .filter(Boolean)
             );
-            state.decks = state.decks.filter((d) => allowedSet.has(d.id));
-            state.cards = state.cards.filter((c) => allowedSet.has(c.deckId));
+          }
+
+          if (activeAllowedSet) {
+            state.decks = state.decks.filter((d) => activeAllowedSet.has(d.id));
+            state.cards = state.cards.filter((c) => activeAllowedSet.has(c.deckId));
             state.practiceDeckIds = new Set(state.decks.map((d) => d.id));
           } else if (state.practiceDeckIds.size === 0) {
             state.practiceDeckIds = new Set(state.decks.map((d) => d.id));
@@ -1836,19 +1911,26 @@
           }
 
           return `
-            <button type="button" draggable="true" data-sidebar-deck-id="${escapeHtml(deck.id)}" class="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl border text-left transition-all ${
+            <div draggable="true" data-sidebar-deck-id="${escapeHtml(deck.id)}" class="group w-full flex items-center justify-between gap-1.5 px-2.5 py-2 rounded-xl border text-left transition-all cursor-pointer ${
               isSelected
                 ? 'bg-sky-50 border-[#029AD7] text-slate-900 shadow-2xs'
                 : 'bg-white hover:bg-slate-50 border-slate-200/80 text-slate-700'
             }">
-              <div class="flex items-center gap-2 min-w-0">
+              <div class="flex items-center gap-2 min-w-0 flex-1">
                 <span class="w-3 h-3 rounded-full shrink-0" style="background:${escapeHtml(color)}"></span>
                 <span class="text-xs font-bold truncate">${escapeHtml(deck.name)}</span>
               </div>
-              <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${
-                isSelected ? 'bg-[#029AD7] text-white' : 'bg-slate-100 text-slate-600'
-              } shrink-0">${count}</span>
-            </button>
+              <div class="flex items-center gap-1 shrink-0">
+                <button type="button" data-sidebar-edit-deck="${escapeHtml(deck.id)}" class="p-1 rounded-lg text-slate-400 hover:text-[#029AD7] hover:bg-sky-100/80 transition-colors" title="Edit Deck & Color">
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                  </svg>
+                </button>
+                <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${
+                  isSelected ? 'bg-[#029AD7] text-white' : 'bg-slate-100 text-slate-600'
+                }">${count}</span>
+              </div>
+            </div>
           `;
         };
 
@@ -1872,18 +1954,29 @@
               getDeckFolders(d).some((f) => f.toLowerCase() === folderName.toLowerCase())
             );
             const isExpanded = state.expandedSidebarFolderNames.has(folderName);
+            const isActiveFolder =
+              sameId(state.selectedDeckId, 'ALL') &&
+              state.selectedTagFilter &&
+              state.selectedTagFilter.toLowerCase() === folderName.toLowerCase();
+            const fColor = getFolderColor(folderName);
             html += `
-              <div data-sidebar-folder-drop="${escapeHtml(folderName)}" class="rounded-xl border border-amber-200/80 bg-amber-50/40 overflow-hidden">
-                <button type="button" data-sidebar-folder-toggle="${escapeHtml(folderName)}" class="w-full flex items-center justify-between px-2.5 py-2 text-left hover:bg-amber-100/50 transition-colors">
-                  <div class="flex items-center gap-2 min-w-0">
-                    <span class="text-xs">${isExpanded ? '📂' : '📁'}</span>
-                    <span class="text-xs font-extrabold text-amber-900 truncate">${escapeHtml(folderName)}</span>
+              <div data-sidebar-folder-drop="${escapeHtml(folderName)}" class="rounded-xl border transition-all overflow-hidden" style="border-color: ${escapeHtml(fColor)}${isActiveFolder ? '' : '66'}; background-color: ${escapeHtml(fColor)}${isActiveFolder ? '1A' : '0D'};">
+                <div data-sidebar-folder-toggle="${escapeHtml(folderName)}" class="w-full flex items-center justify-between gap-1.5 px-2.5 py-2 text-left hover:bg-black/[0.03] transition-colors cursor-pointer">
+                  <div class="flex items-center gap-2 min-w-0 flex-1">
+                    <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${escapeHtml(fColor)}"></span>
+                    <span class="text-xs shrink-0">${isExpanded ? '📂' : '📁'}</span>
+                    <span class="text-xs font-extrabold text-slate-900 truncate">${escapeHtml(folderName)}</span>
                   </div>
-                  <div class="flex items-center gap-1.5 shrink-0">
-                    <span class="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-amber-200/70 text-amber-900">${folderDecks.length}</span>
-                    <span class="text-[11px] text-amber-800">${isExpanded ? '▾' : '▸'}</span>
+                  <div class="flex items-center gap-1 shrink-0">
+                    <button type="button" data-sidebar-edit-folder="${escapeHtml(folderName)}" class="p-1 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-white/80 transition-colors" title="Edit Folder Name & Color">
+                      <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                      </svg>
+                    </button>
+                    <span class="text-[10px] font-bold px-1.5 py-0.5 rounded-full text-white" style="background:${escapeHtml(fColor)}">${folderDecks.length}</span>
+                    <span class="text-[11px] font-bold text-slate-700">${isExpanded ? '▾' : '▸'}</span>
                   </div>
-                </button>
+                </div>
                 ${
                   isExpanded
                     ? `<div class="p-1.5 pt-0 space-y-1">
@@ -1962,7 +2055,8 @@
 
         container.querySelectorAll('[data-sidebar-folder-toggle]').forEach((btn) => {
           const folderName = btn.getAttribute('data-sidebar-folder-toggle');
-          btn.addEventListener('click', () => {
+          btn.addEventListener('click', (e) => {
+            if (e.target.closest('[data-sidebar-edit-folder]')) return;
             if (state.expandedSidebarFolderNames.has(folderName)) {
               state.expandedSidebarFolderNames.delete(folderName);
             } else {
@@ -1978,6 +2072,20 @@
             } else {
               renderSidebar();
             }
+          });
+        });
+
+        container.querySelectorAll('[data-sidebar-edit-folder]').forEach((btn) => {
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            openFolderModal(btn.getAttribute('data-sidebar-edit-folder'));
+          });
+        });
+
+        container.querySelectorAll('[data-sidebar-edit-deck]').forEach((btn) => {
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            openDeckModal(btn.getAttribute('data-sidebar-edit-deck'));
           });
         });
 
@@ -2014,7 +2122,8 @@
             state.draggedDeckId = deckId;
             e.dataTransfer?.setData('text/plain', deckId);
           });
-          btn.addEventListener('click', async () => {
+          btn.addEventListener('click', async (e) => {
+            if (e.target.closest('[data-sidebar-edit-deck]')) return;
             state.selectedDeckId = deckId;
             state.selectedTagFilter = '';
             state.searchQuery = '';
@@ -2076,15 +2185,18 @@
             const folders = getDeckFolders(activeDeck);
             tagsRow.innerHTML = folders
               .map(
-                (f) =>
-                  `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-900">📁 ${escapeHtml(f)}</span>`
+                (f) => {
+                  const fColor = getFolderColor(f);
+                  return `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold text-white" style="background:${escapeHtml(fColor)}">📁 ${escapeHtml(f)}</span>`;
+                }
               )
               .join('');
           }
         } else {
           if (state.selectedTagFilter) {
+            const fColor = getFolderColor(state.selectedTagFilter);
             if (swatchEl) {
-              swatchEl.style.backgroundColor = '#F1992C';
+              swatchEl.style.backgroundColor = fColor;
               swatchEl.textContent = '📁';
             }
             if (titleEl) titleEl.textContent = state.selectedTagFilter;
@@ -2093,11 +2205,17 @@
             }
             if (editDeckBtn) editDeckBtn.classList.add('hidden');
             if (tagsRow) {
-              tagsRow.innerHTML = `<button type="button" id="clearFolderFilterHeaderBtn" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 hover:bg-amber-200 text-amber-900 transition-colors">← Back to All Decks &amp; Folders</button>`;
+              tagsRow.innerHTML = `
+                <button type="button" id="clearFolderFilterHeaderBtn" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 hover:bg-slate-200 text-slate-800 transition-colors">← Back to All Decks &amp; Folders</button>
+                <button type="button" id="editActiveFolderHeaderBtn" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold text-white transition-opacity hover:opacity-90" style="background:${escapeHtml(fColor)}">Edit Folder &amp; Color</button>
+              `;
               document.getElementById('clearFolderFilterHeaderBtn')?.addEventListener('click', () => {
                 state.selectedTagFilter = '';
                 state.bulkSelectMode = false;
                 renderAll();
+              });
+              document.getElementById('editActiveFolderHeaderBtn')?.addEventListener('click', () => {
+                openFolderModal(state.selectedTagFilter);
               });
             }
           } else {
@@ -2313,20 +2431,19 @@
                         0
                       );
                       const isFolderExpanded = state.expandedAllViewFolderNames.has(folderName);
+                      const fColor = getFolderColor(folderName);
 
                       return `
-                        <div data-drive-folder-drop="${escapeHtml(folderName)}" class="rounded-3xl border-2 ${
-                          isFolderExpanded ? 'border-[#F1992C] bg-amber-50/35' : 'border-amber-200/80 bg-white hover:border-[#F1992C]/70'
-                        } shadow-2xs transition-all overflow-hidden">
-                          <div data-drive-folder-toggle="${escapeHtml(folderName)}" class="px-5 py-4 flex items-center justify-between gap-3 cursor-pointer select-none hover:bg-amber-50/60 transition-colors">
+                        <div data-drive-folder-drop="${escapeHtml(folderName)}" class="rounded-3xl border-2 shadow-2xs transition-all overflow-hidden" style="border-color: ${escapeHtml(fColor)}${isFolderExpanded ? '' : '88'}; background-color: ${escapeHtml(fColor)}${isFolderExpanded ? '12' : '08'};">
+                          <div data-drive-folder-toggle="${escapeHtml(folderName)}" class="px-5 py-4 flex items-center justify-between gap-3 cursor-pointer select-none hover:bg-black/[0.02] transition-colors">
                             <div class="flex items-center gap-3.5 min-w-0">
-                              <div class="w-10 h-10 rounded-2xl bg-amber-100 text-[#b56d14] flex items-center justify-center text-lg shrink-0">
+                              <div class="w-10 h-10 rounded-2xl text-white flex items-center justify-center text-lg shrink-0 shadow-2xs" style="background:${escapeHtml(fColor)}">
                                 ${isFolderExpanded ? '📂' : '📁'}
                               </div>
                               <div class="min-w-0">
                                 <div class="flex items-center gap-2 flex-wrap">
                                   <span class="font-display font-extrabold text-base text-slate-900 truncate">${escapeHtml(folderName)}</span>
-                                  <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-900">
+                                  <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold text-white" style="background:${escapeHtml(fColor)}">
                                     ${folderDecks.length} deck${folderDecks.length === 1 ? '' : 's'}
                                   </span>
                                   <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600">
@@ -2337,24 +2454,29 @@
                               </div>
                             </div>
 
-                            <span class="w-8 h-8 rounded-xl bg-amber-100/80 text-amber-900 font-extrabold text-xs flex items-center justify-center shrink-0">
-                              ${isFolderExpanded ? '▾' : '▸'}
-                            </span>
+                            <div class="flex items-center gap-2 shrink-0" onclick="event.stopPropagation()">
+                              <button type="button" data-drive-edit-folder="${escapeHtml(folderName)}" class="px-2.5 py-1.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-bold text-xs" title="Edit folder name & color">
+                                ✏️ Edit
+                              </button>
+                              <span class="w-8 h-8 rounded-xl text-white font-extrabold text-xs flex items-center justify-center shrink-0" style="background:${escapeHtml(fColor)}">
+                                ${isFolderExpanded ? '▾' : '▸'}
+                              </span>
+                            </div>
                           </div>
 
                           ${
                             isFolderExpanded
-                              ? `<div class="p-4 pt-2 border-t border-amber-200/60 space-y-2.5">
+                              ? `<div class="p-4 pt-2 border-t space-y-2.5" style="border-color:${escapeHtml(fColor)}44;">
                                   <div class="flex flex-wrap items-center justify-between gap-2 pb-1">
-                                    <span class="text-[11px] font-extrabold uppercase tracking-wider text-amber-900/70">Decks in ${escapeHtml(folderName)}</span>
-                                    <button type="button" data-bulk-edit-folder="${escapeHtml(folderName)}" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#F1992C] hover:bg-[#df8a20] text-white font-bold text-xs shadow-2xs transition-colors">
+                                    <span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-700">Decks in ${escapeHtml(folderName)}</span>
+                                    <button type="button" data-bulk-edit-folder="${escapeHtml(folderName)}" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-white font-bold text-xs shadow-2xs transition-opacity hover:opacity-90" style="background:${escapeHtml(fColor)}">
                                       <span>Bulk Edit All Cards in Folder</span>
                                     </button>
                                   </div>
                                   ${
                                     folderDecks.length > 0
                                       ? folderDecks.map((d) => renderDriveDeckRowHtml(d, folderName)).join('')
-                                      : `<div class="p-5 rounded-2xl bg-white/80 border-2 border-dashed border-amber-200 text-center text-xs text-slate-500">
+                                      : `<div class="p-5 rounded-2xl bg-white/80 border-2 border-dashed text-center text-xs text-slate-500" style="border-color:${escapeHtml(fColor)}66;">
                                           This folder is empty. Drag and drop any deck here to add it!
                                         </div>`
                                   }
@@ -2411,13 +2533,21 @@
             // Folder Expand/Collapse
             cardsGrid.querySelectorAll('[data-drive-folder-toggle]').forEach((el) => {
               const fName = el.getAttribute('data-drive-folder-toggle');
-              el.addEventListener('click', () => {
+              el.addEventListener('click', (e) => {
+                if (e.target.closest('[data-drive-edit-folder]')) return;
                 if (state.expandedAllViewFolderNames.has(fName)) {
                   state.expandedAllViewFolderNames.delete(fName);
                 } else {
                   state.expandedAllViewFolderNames.add(fName);
                 }
                 renderTeacherStudio();
+              });
+            });
+
+            cardsGrid.querySelectorAll('[data-drive-edit-folder]').forEach((btn) => {
+              btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                openFolderModal(btn.getAttribute('data-drive-edit-folder'));
               });
             });
 
@@ -3474,6 +3604,25 @@
       /* --------------------------------------------------------------------------
          7. PUBLISHED LINKS TRACKER SUBPAGE
       -------------------------------------------------------------------------- */
+      function buildStudentShareUrl(linkId, activeDeckIds, gFormUrl = '') {
+        const baseUrl = window.location.origin + window.location.pathname;
+        const params = new URLSearchParams();
+        params.set('mode', 'student');
+        if (state.user?.uid) {
+          params.set('teacher', state.user.uid);
+        }
+        if (linkId) {
+          params.set('linkId', linkId);
+        }
+        if (Array.isArray(activeDeckIds) && activeDeckIds.length > 0 && activeDeckIds.length < state.decks.length) {
+          params.set('decks', activeDeckIds.join(','));
+        }
+        if (gFormUrl) {
+          params.set('gform', gFormUrl);
+        }
+        return `${baseUrl}?${params.toString()}`;
+      }
+
       function renderPublishedLinksSubpage() {
         const listEl = document.getElementById('publishedLinksListContainer');
         const emptyEl = document.getElementById('publishedLinksEmptyState');
@@ -3498,32 +3647,210 @@
         emptyEl.classList.add('hidden');
         emptyEl.classList.remove('flex');
 
+        const folders = getAllFolderNames();
+        const unfolderedDecks = state.decks.filter((d) => getDeckFolders(d).length === 0);
+
         listEl.innerHTML = links
-          .map(
-            (item) => `
-            <div class="bg-white rounded-3xl border border-slate-200/90 p-5 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div class="space-y-1.5 min-w-0">
-                <div class="flex items-center gap-2 flex-wrap">
-                  <h3 class="font-display font-extrabold text-base text-slate-900">${escapeHtml(item.title || 'Student Practice Link')}</h3>
-                  <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-orange-50 text-[#EB5E25]">${escapeHtml(item.deckSummary || 'Selected Decks')}</span>
+          .map((item) => {
+            const activeIds = Array.isArray(item.activeDeckIds)
+              ? item.activeDeckIds
+              : state.decks.map((d) => d.id);
+            const activeSet = new Set(activeIds.map((id) => String(id).trim()));
+            const activeCount = state.decks.filter((d) => activeSet.has(d.id)).length;
+            const isExpanded = state.expandedTrackedLinkIds.has(item.id);
+            const liveUrl = buildStudentShareUrl(item.id, activeIds, item.googleFormUrl || '');
+
+            return `
+              <div class="bg-white rounded-3xl border border-slate-200/90 shadow-2xs overflow-hidden transition-all">
+                <div class="p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                  <div class="space-y-1.5 min-w-0 flex-1">
+                    <div class="flex items-center gap-2 flex-wrap">
+                      <input type="text" data-rename-tracked-link="${escapeHtml(item.id)}" value="${escapeHtml(item.title || 'Student Practice Link')}" class="font-display font-extrabold text-base text-slate-900 bg-transparent hover:bg-slate-50 focus:bg-white px-2 py-0.5 -ml-2 rounded-lg border border-transparent focus:border-[#029AD7] focus:outline-none" title="Click to rename this link" />
+                      <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#93A458]/15 text-[#5b6830] border border-[#93A458]/30">
+                        ${activeCount} of ${state.decks.length} deck${state.decks.length === 1 ? '' : 's'} active
+                      </span>
+                    </div>
+                    <div class="text-xs font-mono text-slate-500 truncate">${escapeHtml(liveUrl)}</div>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-2 shrink-0">
+                    <button type="button" data-toggle-link-decks="${escapeHtml(item.id)}" class="px-3.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-[#b56d14] border border-amber-200 font-bold text-xs">
+                      ${isExpanded ? 'Hide Deck Controls ▴' : 'Manage Active Decks ▾'}
+                    </button>
+                    <button type="button" data-copy-tracked-link="${escapeHtml(liveUrl)}" class="px-3.5 py-2 rounded-xl bg-[#029AD7] hover:bg-[#0284BA] text-white font-bold text-xs">
+                      Copy Link
+                    </button>
+                    <a href="${escapeHtml(liveUrl)}" target="_blank" rel="noopener noreferrer" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs">
+                      Open ↗
+                    </a>
+                    <button type="button" data-delete-tracked-link="${escapeHtml(item.id)}" class="px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-[#EB5E25] font-bold text-xs">
+                      Remove
+                    </button>
+                  </div>
                 </div>
-                <div class="text-xs font-mono text-slate-500 truncate">${escapeHtml(item.url)}</div>
+
+                ${
+                  isExpanded
+                    ? `<div class="px-5 pb-5 pt-3 border-t border-slate-100 bg-stone-50/70 space-y-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                          <span class="text-xs font-extrabold text-slate-700">Check or uncheck decks to turn them ON or OFF for students using this link:</span>
+                          <div class="flex items-center gap-2">
+                            <button type="button" data-link-enable-all="${escapeHtml(item.id)}" class="text-xs font-bold text-[#029AD7] hover:underline">Activate All</button>
+                            <span class="text-slate-300">|</span>
+                            <button type="button" data-link-disable-all="${escapeHtml(item.id)}" class="text-xs font-semibold text-slate-500 hover:underline">Deactivate All</button>
+                          </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                          ${folders
+                            .map((fName) => {
+                              const fDecks = state.decks.filter((d) =>
+                                getDeckFolders(d).some((f) => f.toLowerCase() === fName.toLowerCase())
+                              );
+                              if (fDecks.length === 0) return '';
+                              const fColor = getFolderColor(fName);
+                              const allInFolderChecked = fDecks.every((d) => activeSet.has(d.id));
+                              return `
+                                <div class="rounded-2xl bg-white border p-3 space-y-2" style="border-color:${escapeHtml(fColor)}66">
+                                  <label class="flex items-center justify-between gap-2 pb-1.5 border-b border-slate-100 cursor-pointer">
+                                    <div class="flex items-center gap-2 min-w-0">
+                                      <input type="checkbox" data-link-folder-cb="${escapeHtml(item.id)}::${escapeHtml(fName)}" ${allInFolderChecked ? 'checked' : ''} class="rounded text-[#029AD7]" />
+                                      <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${escapeHtml(fColor)}"></span>
+                                      <span class="text-xs font-extrabold text-slate-900 truncate">📁 ${escapeHtml(fName)}</span>
+                                    </div>
+                                    <span class="text-[10px] font-bold text-slate-500">${fDecks.filter((d) => activeSet.has(d.id)).length}/${fDecks.length} active</span>
+                                  </label>
+                                  <div class="space-y-1 pl-2">
+                                    ${fDecks
+                                      .map(
+                                        (d) => `
+                                        <label class="flex items-center justify-between gap-2 py-1 px-2 rounded-lg hover:bg-slate-50 cursor-pointer text-xs">
+                                          <div class="flex items-center gap-2 min-w-0">
+                                            <input type="checkbox" data-link-deck-cb="${escapeHtml(item.id)}::${escapeHtml(d.id)}" ${activeSet.has(d.id) ? 'checked' : ''} class="rounded text-[#029AD7]" />
+                                            <span class="w-2 h-2 rounded-full shrink-0" style="background:${escapeHtml(d.color || '#029AD7')}"></span>
+                                            <span class="font-semibold text-slate-800 truncate">${escapeHtml(d.name)}</span>
+                                          </div>
+                                          <span class="text-[10px] font-bold ${activeSet.has(d.id) ? 'text-[#5b6830]' : 'text-slate-400'}">${activeSet.has(d.id) ? 'Active' : 'Hidden'}</span>
+                                        </label>
+                                      `
+                                      )
+                                      .join('')}
+                                  </div>
+                                </div>
+                              `;
+                            })
+                            .join('')}
+
+                          ${
+                            unfolderedDecks.length > 0
+                              ? `<div class="rounded-2xl bg-white border border-slate-200 p-3 space-y-2">
+                                  <div class="text-xs font-extrabold text-slate-700 pb-1.5 border-b border-slate-100">Standalone Decks</div>
+                                  <div class="space-y-1">
+                                    ${unfolderedDecks
+                                      .map(
+                                        (d) => `
+                                        <label class="flex items-center justify-between gap-2 py-1 px-2 rounded-lg hover:bg-slate-50 cursor-pointer text-xs">
+                                          <div class="flex items-center gap-2 min-w-0">
+                                            <input type="checkbox" data-link-deck-cb="${escapeHtml(item.id)}::${escapeHtml(d.id)}" ${activeSet.has(d.id) ? 'checked' : ''} class="rounded text-[#029AD7]" />
+                                            <span class="w-2 h-2 rounded-full shrink-0" style="background:${escapeHtml(d.color || '#029AD7')}"></span>
+                                            <span class="font-semibold text-slate-800 truncate">${escapeHtml(d.name)}</span>
+                                          </div>
+                                          <span class="text-[10px] font-bold ${activeSet.has(d.id) ? 'text-[#5b6830]' : 'text-slate-400'}">${activeSet.has(d.id) ? 'Active' : 'Hidden'}</span>
+                                        </label>
+                                      `
+                                      )
+                                      .join('')}
+                                  </div>
+                                </div>`
+                              : ''
+                          }
+                        </div>
+                      </div>`
+                    : ''
+                }
               </div>
-              <div class="flex items-center gap-2 shrink-0">
-                <button type="button" data-copy-tracked-link="${escapeHtml(item.url)}" class="px-3.5 py-2 rounded-xl bg-[#029AD7] hover:bg-[#0284BA] text-white font-bold text-xs">
-                  Copy Link
-                </button>
-                <a href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs">
-                  Open ↗
-                </a>
-                <button type="button" data-delete-tracked-link="${escapeHtml(item.id)}" class="px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-[#EB5E25] font-bold text-xs">
-                  Remove
-                </button>
-              </div>
-            </div>
-          `
-          )
+            `;
+          })
           .join('');
+
+        listEl.querySelectorAll('[data-rename-tracked-link]').forEach((inp) => {
+          inp.addEventListener('change', () => {
+            const id = inp.getAttribute('data-rename-tracked-link');
+            const linkObj = state.publishedLinks.find((l) => sameId(l.id, id));
+            if (linkObj && inp.value.trim()) {
+              linkObj.title = inp.value.trim();
+              saveWorkspaceToCloud();
+              showToast('Link name updated!');
+            }
+          });
+        });
+
+        listEl.querySelectorAll('[data-toggle-link-decks]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const id = btn.getAttribute('data-toggle-link-decks');
+            if (state.expandedTrackedLinkIds.has(id)) state.expandedTrackedLinkIds.delete(id);
+            else state.expandedTrackedLinkIds.add(id);
+            renderPublishedLinksSubpage();
+          });
+        });
+
+        listEl.querySelectorAll('[data-link-folder-cb]').forEach((cb) => {
+          cb.addEventListener('change', () => {
+            const [linkId, fName] = cb.getAttribute('data-link-folder-cb').split('::');
+            const linkObj = state.publishedLinks.find((l) => sameId(l.id, linkId));
+            if (!linkObj) return;
+            const currentSet = new Set(linkObj.activeDeckIds || []);
+            state.decks.forEach((d) => {
+              if (getDeckFolders(d).some((f) => f.toLowerCase() === fName.toLowerCase())) {
+                if (cb.checked) currentSet.add(d.id);
+                else currentSet.delete(d.id);
+              }
+            });
+            linkObj.activeDeckIds = Array.from(currentSet);
+            linkObj.url = buildStudentShareUrl(linkObj.id, linkObj.activeDeckIds, linkObj.googleFormUrl || '');
+            saveWorkspaceToCloud();
+            renderPublishedLinksSubpage();
+            showToast(cb.checked ? `Activated all decks in "${fName}"` : `Deactivated decks in "${fName}"`);
+          });
+        });
+
+        listEl.querySelectorAll('[data-link-deck-cb]').forEach((cb) => {
+          cb.addEventListener('change', () => {
+            const [linkId, deckId] = cb.getAttribute('data-link-deck-cb').split('::');
+            const linkObj = state.publishedLinks.find((l) => sameId(l.id, linkId));
+            if (!linkObj) return;
+            const currentSet = new Set(linkObj.activeDeckIds || []);
+            if (cb.checked) currentSet.add(deckId);
+            else currentSet.delete(deckId);
+            linkObj.activeDeckIds = Array.from(currentSet);
+            linkObj.url = buildStudentShareUrl(linkObj.id, linkObj.activeDeckIds, linkObj.googleFormUrl || '');
+            saveWorkspaceToCloud();
+            renderPublishedLinksSubpage();
+          });
+        });
+
+        listEl.querySelectorAll('[data-link-enable-all]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const linkObj = state.publishedLinks.find((l) => sameId(l.id, btn.getAttribute('data-link-enable-all')));
+            if (!linkObj) return;
+            linkObj.activeDeckIds = state.decks.map((d) => d.id);
+            linkObj.url = buildStudentShareUrl(linkObj.id, linkObj.activeDeckIds, linkObj.googleFormUrl || '');
+            saveWorkspaceToCloud();
+            renderPublishedLinksSubpage();
+            showToast('All decks activated for this link');
+          });
+        });
+
+        listEl.querySelectorAll('[data-link-disable-all]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const linkObj = state.publishedLinks.find((l) => sameId(l.id, btn.getAttribute('data-link-disable-all')));
+            if (!linkObj) return;
+            linkObj.activeDeckIds = [];
+            linkObj.url = buildStudentShareUrl(linkObj.id, linkObj.activeDeckIds, linkObj.googleFormUrl || '');
+            saveWorkspaceToCloud();
+            renderPublishedLinksSubpage();
+            showToast('All decks deactivated for this link');
+          });
+        });
 
         listEl.querySelectorAll('[data-copy-tracked-link]').forEach((btn) => {
           btn.addEventListener('click', () => {
@@ -3533,9 +3860,16 @@
         });
 
         listEl.querySelectorAll('[data-delete-tracked-link]').forEach((btn) => {
-          btn.addEventListener('click', () => {
+          btn.addEventListener('click', async () => {
             const id = btn.getAttribute('data-delete-tracked-link');
             state.publishedLinks = state.publishedLinks.filter((l) => !sameId(l.id, id));
+            if (db && state.user) {
+              try {
+                await deleteDoc(
+                  doc(db, 'artifacts', appId, 'public', 'data', 'teacherWorkspaces', state.user.uid, 'sharedLinks', id)
+                );
+              } catch (e) {}
+            }
             saveWorkspaceToCloud();
             renderPublishedLinksSubpage();
             showToast('Link removed from tracker');
@@ -3817,6 +4151,48 @@
         });
       }
 
+      function renderFolderColorSwatches() {
+        const wrap = document.getElementById('folderColorSwatches');
+        const customInput = document.getElementById('folderCustomColorInput');
+        const headerIcon = document.getElementById('folderModalHeaderIcon');
+        if (customInput) customInput.value = state.selectedFolderColor;
+        if (headerIcon) {
+          headerIcon.style.backgroundColor = `${state.selectedFolderColor}22`;
+          headerIcon.style.color = state.selectedFolderColor;
+        }
+        if (!wrap) return;
+        wrap.innerHTML = DECK_COLORS.map(
+          (c) => `
+          <button type="button" data-pick-folder-color="${c.hex}" class="w-8 h-8 rounded-xl border-2 transition-transform ${
+            state.selectedFolderColor.toLowerCase() === c.hex.toLowerCase() ? 'border-slate-900 scale-110' : 'border-transparent'
+          }" style="background:${c.hex}" title="${c.name}"></button>
+        `
+        ).join('');
+        wrap.querySelectorAll('[data-pick-folder-color]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.selectedFolderColor = btn.getAttribute('data-pick-folder-color');
+            renderFolderColorSwatches();
+          });
+        });
+      }
+
+      function openFolderModal(existingFolderName = null) {
+        const inp = document.getElementById('newFolderNameInput');
+        const titleEl = document.getElementById('folderModalTitle');
+        const saveBtn = document.getElementById('saveCreateFolderBtn');
+        const delBtn = document.getElementById('deleteFolderBtn');
+
+        state.editingFolderName = existingFolderName || null;
+        if (inp) inp.value = existingFolderName || '';
+        if (titleEl) titleEl.textContent = existingFolderName ? 'Edit Folder & Color' : 'Create New Folder';
+        if (saveBtn) saveBtn.textContent = existingFolderName ? 'Save Folder' : 'Create Folder';
+        if (delBtn) delBtn.classList.toggle('hidden', !existingFolderName);
+
+        state.selectedFolderColor = existingFolderName ? getFolderColor(existingFolderName) : '#F1992C';
+        renderFolderColorSwatches();
+        document.getElementById('createFolderModal')?.classList.remove('hidden');
+      }
+
       function renderDeckCollaboratorsList() {
         const listEl = document.getElementById('deckCollabList');
         const shareBox = document.getElementById('deckCollabShareLinkBox');
@@ -3935,28 +4311,77 @@
 
       function openPublishModal() {
         const modal = document.getElementById('publishModal');
-        const folderList = document.getElementById('publishFolderChecklist');
-        const deckList = document.getElementById('publishDeckChecklist');
         const gFormInp = document.getElementById('publishGoogleFormInput');
+        const titleInp = document.getElementById('publishLinkTitleInput');
 
+        state.editingTrackedLinkId = generateId('link');
+        if (titleInp) titleInp.value = '';
         if (gFormInp) gFormInp.value = state.googleFormUrl || '';
         if (state.publishSelectedDeckIds.size === 0) {
           state.decks.forEach((d) => state.publishSelectedDeckIds.add(d.id));
         }
 
+        renderPublishFoldersAndDecks();
+        modal?.classList.remove('hidden');
+      }
+
+      function renderPublishFoldersAndDecks() {
+        const folderList = document.getElementById('publishFolderChecklist');
         const folders = getAllFolderNames();
+
         if (folderList) {
           folderList.innerHTML =
             folders.length > 0
               ? folders
-                  .map(
-                    (f) => `
-                    <label class="flex items-center gap-2 px-3 py-2 rounded-xl bg-amber-50/70 border border-amber-200 text-xs font-bold text-amber-900 cursor-pointer">
-                      <input type="checkbox" data-pub-folder="${escapeHtml(f)}" class="rounded text-[#F1992C]" />
-                      <span>📁 ${escapeHtml(f)}</span>
-                    </label>
-                  `
-                  )
+                  .map((fName) => {
+                    const fDecks = state.decks.filter((d) =>
+                      getDeckFolders(d).some((f) => f.toLowerCase() === fName.toLowerCase())
+                    );
+                    const fColor = getFolderColor(fName);
+                    const checkedCount = fDecks.filter((d) => state.publishSelectedDeckIds.has(d.id)).length;
+                    const allChecked = fDecks.length > 0 && checkedCount === fDecks.length;
+                    const isExpanded = state.publishExpandedFolderNames.has(fName);
+
+                    return `
+                      <div class="rounded-2xl border overflow-hidden transition-all" style="border-color:${escapeHtml(fColor)}66; background-color:${escapeHtml(fColor)}0D">
+                        <div class="px-3.5 py-2.5 flex items-center justify-between gap-2">
+                          <label class="flex items-center gap-2 min-w-0 flex-1 cursor-pointer">
+                            <input type="checkbox" data-pub-folder="${escapeHtml(fName)}" ${allChecked ? 'checked' : ''} class="rounded text-[#029AD7]" />
+                            <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${escapeHtml(fColor)}"></span>
+                            <span class="text-xs font-extrabold text-slate-900 truncate">📁 ${escapeHtml(fName)}</span>
+                            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white text-slate-600">${checkedCount}/${fDecks.length} decks</span>
+                          </label>
+                          <button type="button" data-pub-folder-expand="${escapeHtml(fName)}" class="px-2 py-1 rounded-lg bg-white/80 hover:bg-white text-[11px] font-bold text-slate-700">
+                            ${isExpanded ? 'Hide Decks ▴' : 'Choose Decks ▾'}
+                          </button>
+                        </div>
+                        ${
+                          isExpanded
+                            ? `<div class="px-3.5 pb-3 pt-1.5 border-t space-y-1 bg-white/75" style="border-color:${escapeHtml(fColor)}33">
+                                ${
+                                  fDecks.length > 0
+                                    ? fDecks
+                                        .map(
+                                          (d) => `
+                                          <label class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl hover:bg-slate-50 text-xs cursor-pointer">
+                                            <div class="flex items-center gap-2 min-w-0">
+                                              <input type="checkbox" data-pub-folder-inner-deck="${escapeHtml(d.id)}" ${state.publishSelectedDeckIds.has(d.id) ? 'checked' : ''} class="rounded text-[#029AD7]" />
+                                              <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${escapeHtml(d.color || '#029AD7')}"></span>
+                                              <span class="font-bold text-slate-800 truncate">${escapeHtml(d.name)}</span>
+                                            </div>
+                                            <span class="text-[11px] text-slate-500">${state.cards.filter((c) => sameId(c.deckId, d.id)).length} cards</span>
+                                          </label>
+                                        `
+                                        )
+                                        .join('')
+                                    : `<div class="text-[11px] text-slate-400 italic py-1">No decks inside this folder yet.</div>`
+                                }
+                              </div>`
+                            : ''
+                        }
+                      </div>
+                    `;
+                  })
                   .join('')
               : `<div class="text-xs text-slate-400 italic">No folders created yet.</div>`;
 
@@ -3969,13 +4394,31 @@
                   else state.publishSelectedDeckIds.delete(d.id);
                 }
               });
-              renderPublishDeckChecklist();
+              state.publishExpandedFolderNames.add(fName);
+              renderPublishFoldersAndDecks();
+            });
+          });
+
+          folderList.querySelectorAll('[data-pub-folder-expand]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const fName = btn.getAttribute('data-pub-folder-expand');
+              if (state.publishExpandedFolderNames.has(fName)) state.publishExpandedFolderNames.delete(fName);
+              else state.publishExpandedFolderNames.add(fName);
+              renderPublishFoldersAndDecks();
+            });
+          });
+
+          folderList.querySelectorAll('[data-pub-folder-inner-deck]').forEach((cb) => {
+            cb.addEventListener('change', () => {
+              const id = cb.getAttribute('data-pub-folder-inner-deck');
+              if (cb.checked) state.publishSelectedDeckIds.add(id);
+              else state.publishSelectedDeckIds.delete(id);
+              renderPublishFoldersAndDecks();
             });
           });
         }
 
         renderPublishDeckChecklist();
-        modal?.classList.remove('hidden');
       }
 
       function renderPublishDeckChecklist() {
@@ -4008,53 +4451,58 @@
               const id = cb.getAttribute('data-pub-deck');
               if (cb.checked) state.publishSelectedDeckIds.add(id);
               else state.publishSelectedDeckIds.delete(id);
-              renderPublishDeckChecklist();
+              renderPublishFoldersAndDecks();
             });
           });
         }
 
         const selectedDecks = state.decks.filter((d) => state.publishSelectedDeckIds.has(d.id));
-        if (summaryEl) summaryEl.textContent = `${selectedDecks.length} deck${selectedDecks.length === 1 ? '' : 's'} selected`;
+        if (summaryEl) summaryEl.textContent = `${selectedDecks.length} deck${selectedDecks.length === 1 ? '' : 's'} active on this link`;
 
-        const baseUrl = window.location.origin + window.location.pathname;
-        const params = new URLSearchParams();
-        params.set('mode', 'student');
-        if (state.user?.uid) {
-          params.set('teacher', state.user.uid);
-        }
-        if (selectedDecks.length > 0 && selectedDecks.length < state.decks.length) {
-          params.set('decks', selectedDecks.map((d) => d.id).join(','));
-        }
-        const gForm = document.getElementById('publishGoogleFormInput')?.value.trim();
-        if (gForm) params.set('gform', gForm);
-
-        const shareUrl = `${baseUrl}?${params.toString()}`;
+        const gForm = document.getElementById('publishGoogleFormInput')?.value.trim() || '';
+        const shareUrl = buildStudentShareUrl(
+          state.editingTrackedLinkId,
+          selectedDecks.map((d) => d.id),
+          gForm
+        );
         if (urlOutput) urlOutput.value = shareUrl;
         if (previewLink) previewLink.href = shareUrl;
         if (hintEl) {
           hintEl.textContent = state.user
-            ? 'Live Cloud Link: Students see your saved decks automatically in Student Practice mode.'
+            ? 'Live Dynamic Link: You can toggle decks ON or OFF anytime under "Shared Links" without changing this URL!'
             : 'Sign in to Cloud Sync so students on other devices can load your decks via this link.';
         }
       }
 
       function saveCurrentPublishedLinkToTracker() {
-        const url = document.getElementById('studentShareUrlOutput')?.value || '';
-        if (!url) return;
         const selectedDecks = state.decks.filter((d) => state.publishSelectedDeckIds.has(d.id));
+        const activeDeckIds = selectedDecks.map((d) => d.id);
         const customTitle = document.getElementById('publishLinkTitleInput')?.value.trim();
+        const gForm = document.getElementById('publishGoogleFormInput')?.value.trim() || '';
+        const linkId = state.editingTrackedLinkId || generateId('link');
+        const url = buildStudentShareUrl(linkId, activeDeckIds, gForm);
         const deckSummary =
           selectedDecks.length === state.decks.length
             ? `All Decks (${selectedDecks.length})`
             : selectedDecks.map((d) => d.name).join(', ') || 'Selected Decks';
 
-        state.publishedLinks.unshift({
-          id: generateId('link'),
+        const existingIdx = state.publishedLinks.findIndex((l) => sameId(l.id, linkId));
+        const linkRecord = {
+          id: linkId,
           title: customTitle || deckSummary,
           deckSummary,
+          activeDeckIds,
+          googleFormUrl: gForm,
           url,
           createdAt: Date.now()
-        });
+        };
+
+        if (existingIdx >= 0) {
+          state.publishedLinks[existingIdx] = linkRecord;
+        } else {
+          state.publishedLinks.unshift(linkRecord);
+        }
+        state.expandedTrackedLinkIds.add(linkId);
         saveWorkspaceToCloud();
         renderPublishedLinksSubpage();
       }
@@ -4360,34 +4808,101 @@
           document.getElementById('deckModal')?.classList.add('hidden');
         });
 
-        // Create Folder Modal
-        const openFolderModal = () => {
-          const inp = document.getElementById('newFolderNameInput');
-          if (inp) inp.value = '';
-          document.getElementById('createFolderModal')?.classList.remove('hidden');
-        };
-        document.getElementById('sidebarNewFolderBtn')?.addEventListener('click', openFolderModal);
-        document.getElementById('bannerCreateFolderBtn')?.addEventListener('click', openFolderModal);
+        // Create / Edit Folder Modal
+        document.getElementById('sidebarNewFolderBtn')?.addEventListener('click', () => openFolderModal(null));
+        document.getElementById('bannerCreateFolderBtn')?.addEventListener('click', () => openFolderModal(null));
         document.getElementById('closeCreateFolderModalBtn')?.addEventListener('click', () =>
           document.getElementById('createFolderModal')?.classList.add('hidden')
         );
         document.getElementById('cancelCreateFolderBtn')?.addEventListener('click', () =>
           document.getElementById('createFolderModal')?.classList.add('hidden')
         );
+        document.getElementById('folderCustomColorInput')?.addEventListener('input', (e) => {
+          state.selectedFolderColor = e.target.value;
+          renderFolderColorSwatches();
+        });
+        document.getElementById('deleteFolderBtn')?.addEventListener('click', () => {
+          if (!state.editingFolderName) return;
+          const targetLower = state.editingFolderName.toLowerCase();
+          state.customFolders = (state.customFolders || []).filter((f) => f.toLowerCase() !== targetLower);
+          state.decks.forEach((d) => {
+            d.tags = getDeckFolders(d).filter((f) => f.toLowerCase() !== targetLower);
+          });
+          if (state.folderColors) {
+            delete state.folderColors[targetLower];
+          }
+          if (state.selectedTagFilter && state.selectedTagFilter.toLowerCase() === targetLower) {
+            state.selectedTagFilter = '';
+          }
+          state.expandedSidebarFolderNames.delete(state.editingFolderName);
+          state.expandedAllViewFolderNames.delete(state.editingFolderName);
+          document.getElementById('createFolderModal')?.classList.add('hidden');
+          saveWorkspaceToCloud();
+          renderAll();
+          showToast(`Folder "${state.editingFolderName}" removed (decks kept)`);
+        });
         document.getElementById('saveCreateFolderBtn')?.addEventListener('click', () => {
           const folderName = document.getElementById('newFolderNameInput')?.value.trim();
           if (!folderName) {
             showToast('Please enter a folder name');
             return;
           }
-          if (!state.customFolders.some((f) => f.toLowerCase() === folderName.toLowerCase())) {
-            state.customFolders.push(folderName);
+
+          if (state.editingFolderName) {
+            const oldName = state.editingFolderName;
+            const oldLower = oldName.toLowerCase();
+            const newLower = folderName.toLowerCase();
+
+            // Update customFolders list
+            state.customFolders = (state.customFolders || []).map((f) =>
+              f.toLowerCase() === oldLower ? folderName : f
+            );
+            if (!state.customFolders.some((f) => f.toLowerCase() === newLower)) {
+              state.customFolders.push(folderName);
+            }
+
+            // Update folder tag on all decks inside it
+            state.decks.forEach((d) => {
+              const currentTags = getDeckFolders(d);
+              if (currentTags.some((t) => t.toLowerCase() === oldLower)) {
+                d.tags = currentTags.map((t) => (t.toLowerCase() === oldLower ? folderName : t));
+              }
+            });
+
+            // Migrate & update folder color
+            if (state.folderColors && oldLower !== newLower) {
+              delete state.folderColors[oldLower];
+            }
+            setFolderColor(folderName, state.selectedFolderColor);
+
+            // Preserve active filter & expansion state if renamed
+            if (state.selectedTagFilter && state.selectedTagFilter.toLowerCase() === oldLower) {
+              state.selectedTagFilter = folderName;
+            }
+            if (state.expandedSidebarFolderNames.has(oldName)) {
+              state.expandedSidebarFolderNames.delete(oldName);
+              state.expandedSidebarFolderNames.add(folderName);
+            }
+            if (state.expandedAllViewFolderNames.has(oldName)) {
+              state.expandedAllViewFolderNames.delete(oldName);
+              state.expandedAllViewFolderNames.add(folderName);
+            }
+
+            document.getElementById('createFolderModal')?.classList.add('hidden');
+            saveWorkspaceToCloud();
+            renderAll();
+            showToast(`Folder "${folderName}" updated`);
+          } else {
+            if (!state.customFolders.some((f) => f.toLowerCase() === folderName.toLowerCase())) {
+              state.customFolders.push(folderName);
+            }
+            setFolderColor(folderName, state.selectedFolderColor);
+            state.expandedSidebarFolderNames.add(folderName);
+            document.getElementById('createFolderModal')?.classList.add('hidden');
+            saveWorkspaceToCloud();
+            renderAll();
+            showToast(`Folder "${folderName}" created`);
           }
-          state.expandedSidebarFolderNames.add(folderName);
-          document.getElementById('createFolderModal')?.classList.add('hidden');
-          saveWorkspaceToCloud();
-          renderAll();
-          showToast(`Folder "${folderName}" created`);
         });
 
         // CSV Import Modal
@@ -4476,11 +4991,11 @@
         );
         document.getElementById('publishSelectAllDecksBtn')?.addEventListener('click', () => {
           state.decks.forEach((d) => state.publishSelectedDeckIds.add(d.id));
-          renderPublishDeckChecklist();
+          renderPublishFoldersAndDecks();
         });
         document.getElementById('publishClearDecksBtn')?.addEventListener('click', () => {
           state.publishSelectedDeckIds.clear();
-          renderPublishDeckChecklist();
+          renderPublishFoldersAndDecks();
         });
         document.getElementById('publishGoogleFormInput')?.addEventListener('input', (e) => {
           state.googleFormUrl = e.target.value.trim();
@@ -4521,6 +5036,7 @@
             decks: state.decks,
             cards: state.cards,
             customFolders: state.customFolders,
+            folderColors: state.folderColors,
             publishedLinks: state.publishedLinks
           };
           const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
@@ -4540,6 +5056,7 @@
             if (Array.isArray(parsed.decks)) state.decks = parsed.decks;
             if (Array.isArray(parsed.cards)) state.cards = parsed.cards;
             if (Array.isArray(parsed.customFolders)) state.customFolders = parsed.customFolders;
+            if (parsed.folderColors && typeof parsed.folderColors === 'object') state.folderColors = parsed.folderColors;
             if (Array.isArray(parsed.publishedLinks)) state.publishedLinks = parsed.publishedLinks;
             state.practiceDeckIds = new Set(state.decks.map((d) => d.id));
             saveWorkspaceToCloud();
@@ -4769,6 +5286,7 @@
           state.decks = [];
           state.cards = [];
           state.customFolders = [];
+          state.folderColors = {};
           state.publishedLinks = [];
           document.getElementById('cloudAccountModal')?.classList.add('hidden');
           renderAll();
