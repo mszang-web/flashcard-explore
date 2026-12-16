@@ -305,11 +305,11 @@
               </svg>
               <span>Alphabetize (A–Z)</span>
             </button>
-            <button id="toggleBulkSelectBtn" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#F1992C]/10 hover:bg-[#F1992C]/20 border border-[#F1992C]/35 text-slate-800 font-bold text-xs shadow-2xs transition-colors">
+            <button id="deckHeaderBulkEditBtn" type="button" class="hidden inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#F1992C]/10 hover:bg-[#F1992C]/20 border border-[#F1992C]/35 text-slate-800 font-bold text-xs shadow-2xs transition-colors">
               <svg class="w-4 h-4 text-[#F1992C]" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 10h16M4 14h16M4 18h16" />
               </svg>
-              <span id="toggleBulkSelectLabel">Bulk Edit All Cards</span>
+              <span id="deckHeaderBulkEditLabel">Bulk Edit Deck</span>
             </button>
           </div>
         </div>
@@ -2094,10 +2094,21 @@
         const bulkContainer = document.getElementById('bulkInlineEditorContainer');
         const cardsGrid = document.getElementById('studioCardsGrid');
         const emptyState = document.getElementById('studioEmptyState');
-        const bulkToggleLabel = document.getElementById('toggleBulkSelectLabel');
+        const deckHeaderBulkBtn = document.getElementById('deckHeaderBulkEditBtn');
+        const deckHeaderBulkLabel = document.getElementById('deckHeaderBulkEditLabel');
 
-        if (bulkToggleLabel) {
-          bulkToggleLabel.textContent = state.bulkSelectMode ? 'Exit Bulk Editor' : 'Bulk Edit All Cards';
+        if (deckHeaderBulkBtn) {
+          const showTopDeckBulkBtn = Boolean(activeDeck || state.selectedTagFilter || state.bulkSelectMode);
+          deckHeaderBulkBtn.classList.toggle('hidden', !showTopDeckBulkBtn);
+          if (deckHeaderBulkLabel) {
+            deckHeaderBulkLabel.textContent = state.bulkSelectMode
+              ? 'Exit Bulk Editor'
+              : activeDeck
+              ? 'Bulk Edit Deck'
+              : state.selectedTagFilter
+              ? 'Bulk Edit All Cards in Folder'
+              : 'Bulk Edit';
+          }
         }
 
         if (state.bulkSelectMode) {
@@ -2226,11 +2237,16 @@
                 ${
                   isExpanded
                     ? `<div class="px-4 pb-4 pt-2 border-t border-slate-100 bg-white space-y-2.5">
-                        <div class="flex items-center justify-between">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
                           <span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">Flashcards in ${escapeHtml(deck.name)}</span>
-                          <button type="button" data-quick-add-card-deck="${escapeHtml(deck.id)}" class="px-3 py-1 rounded-xl bg-[#029AD7] hover:bg-[#0284BA] text-white font-bold text-xs">
-                            + Add Card to Deck
-                          </button>
+                          <div class="flex items-center gap-2">
+                            <button type="button" data-bulk-edit-deck="${escapeHtml(deck.id)}" class="inline-flex items-center gap-1 px-3 py-1 rounded-xl bg-[#F1992C]/15 hover:bg-[#F1992C]/25 border border-[#F1992C]/40 text-slate-800 font-bold text-xs">
+                              <span>Bulk Edit Deck</span>
+                            </button>
+                            <button type="button" data-quick-add-card-deck="${escapeHtml(deck.id)}" class="px-3 py-1 rounded-xl bg-[#029AD7] hover:bg-[#0284BA] text-white font-bold text-xs">
+                              + Add Card to Deck
+                            </button>
+                          </div>
                         </div>
                         ${
                           deckCards.length > 0
@@ -2299,7 +2315,13 @@
 
                           ${
                             isFolderExpanded
-                              ? `<div class="p-4 pt-1 border-t border-amber-200/60 space-y-2.5">
+                              ? `<div class="p-4 pt-2 border-t border-amber-200/60 space-y-2.5">
+                                  <div class="flex flex-wrap items-center justify-between gap-2 pb-1">
+                                    <span class="text-[11px] font-extrabold uppercase tracking-wider text-amber-900/70">Decks in ${escapeHtml(folderName)}</span>
+                                    <button type="button" data-bulk-edit-folder="${escapeHtml(folderName)}" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#F1992C] hover:bg-[#df8a20] text-white font-bold text-xs shadow-2xs transition-colors">
+                                      <span>Bulk Edit All Cards in Folder</span>
+                                    </button>
+                                  </div>
                                   ${
                                     folderDecks.length > 0
                                       ? folderDecks.map((d) => renderDriveDeckRowHtml(d, folderName)).join('')
@@ -2473,6 +2495,32 @@
                 openWysiwygCardModal(null);
                 const deckSel = document.getElementById('wysiwygDeckSelect');
                 if (deckSel) deckSel.value = deckId;
+              });
+            });
+
+            // Bulk Edit Specific Deck
+            cardsGrid.querySelectorAll('[data-bulk-edit-deck]').forEach((btn) => {
+              btn.addEventListener('click', async () => {
+                const deckId = btn.getAttribute('data-bulk-edit-deck');
+                const deck = getDeckById(deckId);
+                if (deck && deck.sharedOwnerUid && !state.cards.some((c) => sameId(c.deckId, deckId))) {
+                  await fetchSingleSharedDeckFromOwner(deck.sharedOwnerUid, deckId);
+                }
+                state.selectedDeckId = deckId;
+                state.selectedTagFilter = '';
+                state.bulkSelectMode = true;
+                renderAll();
+              });
+            });
+
+            // Bulk Edit All Cards in Specific Folder
+            cardsGrid.querySelectorAll('[data-bulk-edit-folder]').forEach((btn) => {
+              btn.addEventListener('click', () => {
+                const folderName = btn.getAttribute('data-bulk-edit-folder');
+                state.selectedDeckId = 'ALL';
+                state.selectedTagFilter = folderName;
+                state.bulkSelectMode = true;
+                renderAll();
               });
             });
 
@@ -4123,21 +4171,30 @@
           showToast('Cards sorted alphabetically (A–Z)');
         });
 
-        document.getElementById('toggleBulkSelectBtn')?.addEventListener('click', () => {
+        document.getElementById('deckHeaderBulkEditBtn')?.addEventListener('click', () => {
           state.bulkSelectMode = !state.bulkSelectMode;
-          renderTeacherStudio();
+          if (!state.bulkSelectMode && state.selectedTagFilter) {
+            state.selectedTagFilter = '';
+          }
+          renderAll();
         });
 
         document.getElementById('bulkAddRowBtn')?.addEventListener('click', () => {
-          const targetDeckId = !sameId(state.selectedDeckId, 'ALL')
+          let targetDeckId = !sameId(state.selectedDeckId, 'ALL')
             ? state.selectedDeckId
-            : state.decks[0]?.id || generateId('deck');
-          if (!getDeckById(targetDeckId)) {
+            : state.selectedTagFilter
+            ? state.decks.find((d) =>
+                getDeckFolders(d).some((f) => f.toLowerCase() === state.selectedTagFilter.toLowerCase())
+              )?.id
+            : state.decks[0]?.id;
+
+          if (!targetDeckId || !getDeckById(targetDeckId)) {
+            targetDeckId = generateId('deck');
             state.decks.push({
               id: targetDeckId,
-              name: 'General Vocabulary',
+              name: state.selectedTagFilter ? `${state.selectedTagFilter} Deck` : 'General Vocabulary',
               description: '',
-              tags: [],
+              tags: state.selectedTagFilter ? [state.selectedTagFilter] : [],
               color: DECK_COLORS[0].hex,
               collaborators: []
             });
@@ -4162,6 +4219,9 @@
         document.getElementById('bulkSaveAndCloseBtn')?.addEventListener('click', async () => {
           document.querySelectorAll('[data-bulk-row]').forEach((r) => r.dispatchEvent(new Event('flushBulkRow')));
           state.bulkSelectMode = false;
+          if (state.selectedTagFilter) {
+            state.selectedTagFilter = '';
+          }
           await saveWorkspaceToCloud();
           renderAll();
           showToast('Bulk edits saved!');
