@@ -2124,6 +2124,375 @@
           bulkContainer.classList.remove('flex');
         }
 
+        // ==================== DRIVE-STYLE "ALL DECKS & FOLDERS" VIEW ====================
+        if (sameId(state.selectedDeckId, 'ALL') && !state.searchQuery.trim() && !state.selectedTagFilter) {
+          const folders = getAllFolderNames();
+          const currentUid = state.user?.uid || '';
+          const ownedDecks = state.decks.filter((d) => !d.sharedOwnerUid || sameId(d.sharedOwnerUid, currentUid));
+          const sharedDecks = state.decks.filter((d) => d.sharedOwnerUid && !sameId(d.sharedOwnerUid, currentUid));
+
+          if (folders.length === 0 && state.decks.length === 0) {
+            if (cardsGrid) cardsGrid.classList.add('hidden');
+            if (emptyState) {
+              emptyState.classList.remove('hidden');
+              emptyState.classList.add('flex');
+            }
+            return;
+          }
+
+          if (emptyState) {
+            emptyState.classList.add('hidden');
+            emptyState.classList.remove('flex');
+          }
+
+          const renderDriveCardItemHtml = (card) => {
+            const defs = getCardDefinitions(card);
+            return `
+              <div class="p-3.5 rounded-2xl bg-stone-50/90 border border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="min-w-0 space-y-1 flex-1">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <span class="font-bold text-sm text-slate-900 break-words">${escapeHtml(card.front || '(No front text)')}</span>
+                    ${card.frontImage ? `<span class="px-1.5 py-0.5 rounded bg-sky-100 text-[#029AD7] text-[10px] font-bold">🖼️ Image</span>` : ''}
+                    ${card.frontAudio ? `<span class="px-1.5 py-0.5 rounded bg-sky-100 text-[#029AD7] text-[10px] font-bold">🔊 Audio</span>` : ''}
+                  </div>
+                  <div class="text-xs text-slate-600 line-clamp-2">
+                    ${
+                      defs.length > 0
+                        ? defs.map((d, idx) => `${defs.length > 1 ? `<strong>${idx + 1}.</strong> ` : ''}${escapeHtml(d.text)}`).join(' • ')
+                        : '<span class="italic text-slate-400">No definitions yet</span>'
+                    }
+                  </div>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <button type="button" data-edit-card="${escapeHtml(card.id)}" class="px-2.5 py-1 rounded-xl bg-white hover:bg-sky-50 border border-slate-200 text-[#029AD7] font-bold text-xs">
+                    Edit
+                  </button>
+                  <button type="button" data-delete-card="${escapeHtml(card.id)}" class="px-2 py-1 rounded-xl bg-white hover:bg-rose-50 border border-slate-200 text-[#EB5E25] font-bold text-xs" title="Delete card">
+                    ✕
+                  </button>
+                </div>
+              </div>
+            `;
+          };
+
+          const renderDriveDeckRowHtml = (deck, insideFolderName = null) => {
+            const deckCards = state.cards.filter((c) => sameId(c.deckId, deck.id));
+            const isExpanded = state.expandedAllViewDeckIds.has(deck.id);
+            const deckColor = deck.color || DECK_COLORS[0].hex;
+            const isShared = Boolean(deck.sharedOwnerUid && !sameId(deck.sharedOwnerUid, currentUid));
+
+            return `
+              <div draggable="true" data-drive-deck-id="${escapeHtml(deck.id)}" class="rounded-2xl bg-white border ${
+                isExpanded ? 'border-[#029AD7] shadow-sm' : 'border-slate-200/90 hover:border-[#029AD7]/60'
+              } transition-all overflow-hidden">
+                <div data-drive-deck-toggle="${escapeHtml(deck.id)}" class="px-4 py-3.5 flex items-center justify-between gap-3 cursor-pointer select-none hover:bg-slate-50/70 transition-colors">
+                  <div class="flex items-center gap-3 min-w-0">
+                    <span class="text-slate-400 text-xs cursor-grab" title="Drag deck into a folder">⋮⋮</span>
+                    <span class="w-4 h-4 rounded-lg shrink-0 shadow-2xs" style="background:${escapeHtml(deckColor)}"></span>
+                    <div class="min-w-0">
+                      <div class="flex items-center gap-2 flex-wrap">
+                        <span class="font-display font-extrabold text-sm sm:text-base text-slate-900 truncate">${escapeHtml(deck.name || 'Untitled Deck')}</span>
+                        ${
+                          isShared
+                            ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-sky-100 text-[#029AD7]">Shared</span>`
+                            : ''
+                        }
+                        <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600">${deckCards.length} card${deckCards.length === 1 ? '' : 's'}</span>
+                      </div>
+                      ${deck.description ? `<p class="text-xs text-slate-500 truncate">${escapeHtml(deck.description)}</p>` : ''}
+                    </div>
+                  </div>
+
+                  <div class="flex items-center gap-2 shrink-0" onclick="event.stopPropagation()">
+                    ${
+                      insideFolderName
+                        ? `<button type="button" data-remove-deck-folder="${escapeHtml(deck.id)}::${escapeHtml(insideFolderName)}" class="px-2.5 py-1 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 font-bold text-[11px]" title="Remove from this folder">
+                            Remove from Folder
+                          </button>`
+                        : ''
+                    }
+                    <button type="button" data-open-deck-focus="${escapeHtml(deck.id)}" class="px-3 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-[#029AD7] font-bold text-xs">
+                      Open Deck
+                    </button>
+                    <button type="button" data-edit-deck-modal="${escapeHtml(deck.id)}" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs" title="Deck settings & collaborators">
+                      ⚙️
+                    </button>
+                    <button type="button" data-drive-deck-toggle-btn="${escapeHtml(deck.id)}" class="w-7 h-7 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs flex items-center justify-center">
+                      ${isExpanded ? '▾' : '▸'}
+                    </button>
+                  </div>
+                </div>
+
+                ${
+                  isExpanded
+                    ? `<div class="px-4 pb-4 pt-2 border-t border-slate-100 bg-white space-y-2.5">
+                        <div class="flex items-center justify-between">
+                          <span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">Flashcards in ${escapeHtml(deck.name)}</span>
+                          <button type="button" data-quick-add-card-deck="${escapeHtml(deck.id)}" class="px-3 py-1 rounded-xl bg-[#029AD7] hover:bg-[#0284BA] text-white font-bold text-xs">
+                            + Add Card to Deck
+                          </button>
+                        </div>
+                        ${
+                          deckCards.length > 0
+                            ? `<div class="space-y-2">${deckCards.map((c) => renderDriveCardItemHtml(c)).join('')}</div>`
+                            : `<div class="p-4 rounded-2xl bg-slate-50 border border-dashed border-slate-200 text-center text-xs text-slate-500">
+                                No flashcards in this deck yet. Click <strong>+ Add Card to Deck</strong> above to create one.
+                              </div>`
+                        }
+                      </div>`
+                    : ''
+                }
+              </div>
+            `;
+          };
+
+          const unfolderedDecks = ownedDecks.filter((d) => getDeckFolders(d).length === 0);
+
+          let driveHtml = `<div class="col-span-full space-y-6">`;
+
+          // 1. FOLDERS SECTION
+          if (folders.length > 0) {
+            driveHtml += `
+              <div class="space-y-3">
+                <div class="flex items-center justify-between">
+                  <h3 class="text-xs font-extrabold uppercase tracking-wider text-[#b56d14]">Folders (${folders.length}) — Drag any deck onto a folder to organize</h3>
+                </div>
+                <div class="space-y-3">
+                  ${folders
+                    .map((folderName) => {
+                      const folderDecks = ownedDecks.filter((d) =>
+                        getDeckFolders(d).some((f) => f.toLowerCase() === folderName.toLowerCase())
+                      );
+                      const folderCardCount = folderDecks.reduce(
+                        (sum, d) => sum + state.cards.filter((c) => sameId(c.deckId, d.id)).length,
+                        0
+                      );
+                      const isFolderExpanded = state.expandedAllViewFolderNames.has(folderName);
+
+                      return `
+                        <div data-drive-folder-drop="${escapeHtml(folderName)}" class="rounded-3xl border-2 ${
+                          isFolderExpanded ? 'border-[#F1992C] bg-amber-50/35' : 'border-amber-200/80 bg-white hover:border-[#F1992C]/70'
+                        } shadow-2xs transition-all overflow-hidden">
+                          <div data-drive-folder-toggle="${escapeHtml(folderName)}" class="px-5 py-4 flex items-center justify-between gap-3 cursor-pointer select-none hover:bg-amber-50/60 transition-colors">
+                            <div class="flex items-center gap-3.5 min-w-0">
+                              <div class="w-10 h-10 rounded-2xl bg-amber-100 text-[#b56d14] flex items-center justify-center text-lg shrink-0">
+                                ${isFolderExpanded ? '📂' : '📁'}
+                              </div>
+                              <div class="min-w-0">
+                                <div class="flex items-center gap-2 flex-wrap">
+                                  <span class="font-display font-extrabold text-base text-slate-900 truncate">${escapeHtml(folderName)}</span>
+                                  <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-900">
+                                    ${folderDecks.length} deck${folderDecks.length === 1 ? '' : 's'}
+                                  </span>
+                                  <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600">
+                                    ${folderCardCount} card${folderCardCount === 1 ? '' : 's'}
+                                  </span>
+                                </div>
+                                <p class="text-xs text-slate-500">Click to ${isFolderExpanded ? 'collapse' : 'expand'} folder, or drop a deck here</p>
+                              </div>
+                            </div>
+
+                            <span class="w-8 h-8 rounded-xl bg-amber-100/80 text-amber-900 font-extrabold text-xs flex items-center justify-center shrink-0">
+                              ${isFolderExpanded ? '▾' : '▸'}
+                            </span>
+                          </div>
+
+                          ${
+                            isFolderExpanded
+                              ? `<div class="p-4 pt-1 border-t border-amber-200/60 space-y-2.5">
+                                  ${
+                                    folderDecks.length > 0
+                                      ? folderDecks.map((d) => renderDriveDeckRowHtml(d, folderName)).join('')
+                                      : `<div class="p-5 rounded-2xl bg-white/80 border-2 border-dashed border-amber-200 text-center text-xs text-slate-500">
+                                          This folder is empty. Drag and drop any deck here to add it!
+                                        </div>`
+                                  }
+                                </div>`
+                              : ''
+                          }
+                        </div>
+                      `;
+                    })
+                    .join('')}
+                </div>
+              </div>
+            `;
+          }
+
+          // 2. UNFOLDERED DECKS SECTION
+          driveHtml += `
+            <div class="space-y-3">
+              <div class="flex items-center justify-between">
+                <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-500">
+                  ${folders.length > 0 ? `Decks Not in a Folder (${unfolderedDecks.length})` : `My Decks (${unfolderedDecks.length})`} — Click any deck to expand cards
+                </h3>
+              </div>
+              <div class="space-y-2.5">
+                ${
+                  unfolderedDecks.length > 0
+                    ? unfolderedDecks.map((d) => renderDriveDeckRowHtml(d, null)).join('')
+                    : `<div class="p-5 rounded-2xl bg-white border border-dashed border-slate-200 text-center text-xs text-slate-400">
+                        All of your personal decks are organized inside folders above.
+                      </div>`
+                }
+              </div>
+            </div>
+          `;
+
+          // 3. SHARED WITH ME DECKS SECTION (if any)
+          if (sharedDecks.length > 0) {
+            driveHtml += `
+              <div class="space-y-3 pt-2">
+                <h3 class="text-xs font-extrabold uppercase tracking-wider text-[#029AD7]">Shared with Me (${sharedDecks.length})</h3>
+                <div class="space-y-2.5">
+                  ${sharedDecks.map((d) => renderDriveDeckRowHtml(d, null)).join('')}
+                </div>
+              </div>
+            `;
+          }
+
+          driveHtml += `</div>`;
+
+          if (cardsGrid) {
+            cardsGrid.classList.remove('hidden');
+            cardsGrid.innerHTML = driveHtml;
+
+            // Folder Expand/Collapse
+            cardsGrid.querySelectorAll('[data-drive-folder-toggle]').forEach((el) => {
+              const fName = el.getAttribute('data-drive-folder-toggle');
+              el.addEventListener('click', () => {
+                if (state.expandedAllViewFolderNames.has(fName)) {
+                  state.expandedAllViewFolderNames.delete(fName);
+                } else {
+                  state.expandedAllViewFolderNames.add(fName);
+                }
+                renderTeacherStudio();
+              });
+            });
+
+            // Folder Drag & Drop Targets
+            cardsGrid.querySelectorAll('[data-drive-folder-drop]').forEach((dropZone) => {
+              const folderName = dropZone.getAttribute('data-drive-folder-drop');
+              dropZone.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                dropZone.classList.add('ring-2', 'ring-[#F1992C]', 'scale-[1.005]');
+              });
+              dropZone.addEventListener('dragleave', () => {
+                dropZone.classList.remove('ring-2', 'ring-[#F1992C]', 'scale-[1.005]');
+              });
+              dropZone.addEventListener('drop', (e) => {
+                e.preventDefault();
+                dropZone.classList.remove('ring-2', 'ring-[#F1992C]', 'scale-[1.005]');
+                const draggedDeckId = state.draggedDeckId || e.dataTransfer?.getData('text/plain');
+                const deck = getDeckById(draggedDeckId);
+                if (deck && folderName) {
+                  const existing = getDeckFolders(deck);
+                  if (!existing.some((f) => f.toLowerCase() === folderName.toLowerCase())) {
+                    deck.tags = [...existing, folderName];
+                    state.expandedAllViewFolderNames.add(folderName);
+                    state.expandedSidebarFolderNames.add(folderName);
+                    saveWorkspaceToCloud();
+                    renderAll();
+                    showToast(`Moved "${deck.name}" into "${folderName}"`);
+                  }
+                }
+              });
+            });
+
+            // Deck Drag Start
+            cardsGrid.querySelectorAll('[data-drive-deck-id]').forEach((el) => {
+              const deckId = el.getAttribute('data-drive-deck-id');
+              el.addEventListener('dragstart', (e) => {
+                state.draggedDeckId = deckId;
+                e.dataTransfer?.setData('text/plain', deckId);
+              });
+            });
+
+            // Deck Expand/Collapse
+            const toggleDeckExpand = async (deckId) => {
+              if (state.expandedAllViewDeckIds.has(deckId)) {
+                state.expandedAllViewDeckIds.delete(deckId);
+              } else {
+                state.expandedAllViewDeckIds.add(deckId);
+                const deck = getDeckById(deckId);
+                if (deck && deck.sharedOwnerUid) {
+                  const hasCards = state.cards.some((c) => sameId(c.deckId, deckId));
+                  if (!hasCards) {
+                    await fetchSingleSharedDeckFromOwner(deck.sharedOwnerUid, deckId);
+                  }
+                }
+              }
+              renderTeacherStudio();
+            };
+
+            cardsGrid.querySelectorAll('[data-drive-deck-toggle]').forEach((el) => {
+              el.addEventListener('click', () => toggleDeckExpand(el.getAttribute('data-drive-deck-toggle')));
+            });
+            cardsGrid.querySelectorAll('[data-drive-deck-toggle-btn]').forEach((btn) => {
+              btn.addEventListener('click', () => toggleDeckExpand(btn.getAttribute('data-drive-deck-toggle-btn')));
+            });
+
+            // Open Deck Focus View
+            cardsGrid.querySelectorAll('[data-open-deck-focus]').forEach((btn) => {
+              btn.addEventListener('click', async () => {
+                const deckId = btn.getAttribute('data-open-deck-focus');
+                state.selectedDeckId = deckId;
+                state.selectedTagFilter = '';
+                renderAll();
+                const deck = getDeckById(deckId);
+                if (deck && deck.sharedOwnerUid && !state.cards.some((c) => sameId(c.deckId, deckId))) {
+                  await fetchSingleSharedDeckFromOwner(deck.sharedOwnerUid, deckId);
+                  if (sameId(state.selectedDeckId, deckId)) renderAll();
+                }
+              });
+            });
+
+            // Edit Deck Modal
+            cardsGrid.querySelectorAll('[data-edit-deck-modal]').forEach((btn) => {
+              btn.addEventListener('click', () => openDeckModal(btn.getAttribute('data-edit-deck-modal')));
+            });
+
+            // Remove Deck from Folder
+            cardsGrid.querySelectorAll('[data-remove-deck-folder]').forEach((btn) => {
+              btn.addEventListener('click', () => {
+                const [deckId, fName] = btn.getAttribute('data-remove-deck-folder').split('::');
+                const deck = getDeckById(deckId);
+                if (deck) {
+                  deck.tags = getDeckFolders(deck).filter((f) => f.toLowerCase() !== fName.toLowerCase());
+                  saveWorkspaceToCloud();
+                  renderAll();
+                  showToast(`Removed "${deck.name}" from "${fName}"`);
+                }
+              });
+            });
+
+            // Quick Add Card to Specific Deck
+            cardsGrid.querySelectorAll('[data-quick-add-card-deck]').forEach((btn) => {
+              btn.addEventListener('click', () => {
+                const deckId = btn.getAttribute('data-quick-add-card-deck');
+                openWysiwygCardModal(null);
+                const deckSel = document.getElementById('wysiwygDeckSelect');
+                if (deckSel) deckSel.value = deckId;
+              });
+            });
+
+            // Edit / Delete Card inside Expanded Deck
+            cardsGrid.querySelectorAll('[data-edit-card]').forEach((btn) => {
+              btn.addEventListener('click', () => openWysiwygCardModal(btn.getAttribute('data-edit-card')));
+            });
+            cardsGrid.querySelectorAll('[data-delete-card]').forEach((btn) => {
+              btn.addEventListener('click', () => {
+                const id = btn.getAttribute('data-delete-card');
+                state.cards = state.cards.filter((c) => !sameId(c.id, id));
+                saveWorkspaceToCloud();
+                renderAll();
+                showToast('Flashcard deleted');
+              });
+            });
+          }
+          return;
+        }
+
         if (visibleCards.length === 0) {
           if (cardsGrid) cardsGrid.classList.add('hidden');
           if (emptyState) {
