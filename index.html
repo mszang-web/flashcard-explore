@@ -1609,6 +1609,29 @@
           if (tasks.length > 0) {
             await Promise.all(tasks);
           }
+
+          // Also query across all teacher deck subcollections directly via collectionGroup
+          try {
+            const decksGroupSnap = await getDocs(
+              query(collectionGroup(db, 'decks'), where('collaborators', 'array-contains', normEmail))
+            );
+            const fallbackTasks = [];
+            decksGroupSnap.forEach((docSnap) => {
+              const dData = docSnap.data();
+              const pathParts = docSnap.ref.path.split('/');
+              const wsIdx = pathParts.indexOf('teacherWorkspaces');
+              const ownerUid = wsIdx >= 0 && pathParts[wsIdx + 1] ? pathParts[wsIdx + 1] : dData?.ownerUid;
+              const deckId = dData?.id || docSnap.id;
+              if (ownerUid && !sameId(ownerUid, state.user?.uid) && deckId) {
+                fallbackTasks.push(fetchSingleSharedDeckFromOwner(ownerUid, deckId));
+              }
+            });
+            if (fallbackTasks.length > 0) {
+              await Promise.all(fallbackTasks);
+            }
+          } catch (cgErr) {
+            console.warn('collectionGroup decks fallback skipped:', cgErr);
+          }
         } catch (err) {
           console.error('Error loading shared collaborator decks:', err);
         }
@@ -1883,7 +1906,7 @@
         html += `</div>`;
 
         // SHARED WITH ME SECTION
-        if (sharedDecks.length > 0 || (state.user && !isStudentMode)) {
+        if (!isStudentMode && state.activeView !== 'practice') {
           html += `
             <div class="pt-3 mt-2 border-t border-slate-100">
               <div class="flex items-center justify-between px-2 py-1">
@@ -1897,7 +1920,11 @@
           if (!state.sidebarSharedDecksCollapsed) {
             html += `<div class="space-y-1.5 mt-1">`;
             if (sharedDecks.length === 0) {
-              html += `<div class="px-2.5 py-2 text-[11px] text-slate-400">No decks shared with your email yet.</div>`;
+              html += `<div class="px-2.5 py-2 text-[11px] text-slate-400">${
+                state.user?.email
+                  ? 'No decks shared with your email yet.'
+                  : 'Sign in with your teacher email to view shared decks.'
+              }</div>`;
             } else {
               html += sharedDecks.map((d) => renderDeckButtonHtml(d)).join('');
             }
@@ -1922,12 +1949,15 @@
         });
 
         document.getElementById('refreshSharedDecksBtn')?.addEventListener('click', async () => {
-          if (state.user?.email) {
-            showToast('Checking for shared decks...');
-            await loadSharedCollaboratorDecks(state.user.email);
-            renderAll();
-            showToast('Shared decks refreshed');
+          if (!state.user?.email) {
+            document.getElementById('cloudAccountModal')?.classList.remove('hidden');
+            showToast('Sign in with your teacher email to load shared decks');
+            return;
           }
+          showToast('Checking for shared decks...');
+          await loadSharedCollaboratorDecks(state.user.email);
+          renderAll();
+          showToast('Shared decks refreshed');
         });
 
         container.querySelectorAll('[data-sidebar-folder-toggle]').forEach((btn) => {
@@ -4331,6 +4361,9 @@
 
         if (isStudentMode && cloudTeacherUidParam && db) {
           await loadTeacherCloudData(cloudTeacherUidParam, false);
+        } else if (!isStudentMode && joinOwnerParam && joinDeckParam && db) {
+          await fetchSingleSharedDeckFromOwner(joinOwnerParam, joinDeckParam);
+          state.selectedDeckId = String(joinDeckParam).trim();
         }
 
         if (auth) {
